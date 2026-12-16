@@ -13,8 +13,8 @@
         :root {
             --bg-dark: #090d16;
             --panel-bg: #0f172a;
-            --glass: rgba(15, 23, 42, 0.76);
-            --panel-border: rgba(255, 255, 255, 0.12);
+            --glass: rgba(15, 23, 42, 0.78);
+            --panel-border: rgba(255, 255, 255, 0.14);
             --accent-blue: #38bdf8;
             --accent-red: #fb7185;
             --accent-gold: #fbbf24;
@@ -199,7 +199,16 @@
             box-shadow: 0 8px 24px rgba(0,0,0,0.45);
             pointer-events: none;
             z-index: 15;
-            min-width: 185px;
+            min-width: 195px;
+        }
+
+        #stage-banner-tag {
+            font-size: 9px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            color: #c084fc;
+            display: none;
+            white-space: nowrap;
         }
 
         #turn-text {
@@ -285,15 +294,15 @@
 
         .ruler-numbers span:nth-child(even) {
             font-size: 9.5px;
-            color: rgba(255, 255, 255, 0.88);
+            color: rgba(255, 255, 255, 0.9);
         }
 
         .power-wrapper {
             position: relative;
             width: 100%;
-            height: 20px;
+            height: 22px;
             background: #020617;
-            border: 1px solid rgba(255,255,255,0.18);
+            border: 1px solid rgba(255,255,255,0.2);
             border-radius: 9px;
             overflow: hidden;
         }
@@ -304,8 +313,8 @@
             bottom: 0;
             left: 0;
             width: 0%;
-            background: rgba(255, 255, 255, 0.2);
-            border-right: 2px dashed rgba(255, 255, 255, 0.55);
+            background: rgba(56, 189, 248, 0.22);
+            border-right: 2px dashed rgba(125, 211, 252, 0.78);
             display: none;
             z-index: 2;
             pointer-events: none;
@@ -325,19 +334,26 @@
             inset: 0;
             display: flex;
             justify-content: space-between;
+            align-items: flex-end;
             pointer-events: none;
             z-index: 4;
         }
 
         .ruler-tick {
             width: 1px;
-            height: 100%;
+            height: 36%;
             background: rgba(255, 255, 255, 0.14);
+        }
+
+        .ruler-tick.mid {
+            height: 62%;
+            background: rgba(255, 255, 255, 0.26);
         }
 
         .ruler-tick.major {
             width: 1.5px;
-            background: rgba(255, 255, 255, 0.26);
+            height: 100%;
+            background: rgba(255, 255, 255, 0.38);
         }
 
         #prev-power-badge {
@@ -345,8 +361,9 @@
             top: 2px;
             transform: translateX(-50%);
             font-size: 8px;
-            font-weight: 800;
-            color: rgba(255, 255, 255, 0.65);
+            font-weight: 900;
+            color: rgba(224, 242, 254, 0.85);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
             display: none;
             z-index: 5;
             pointer-events: none;
@@ -682,6 +699,79 @@
             padding: 20px;
         }
 
+        .stage-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(6, 10, 19, 0.86);
+            backdrop-filter: blur(12px);
+            z-index: 112;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .stage-card {
+            position: relative;
+            background: #0f172a;
+            border: 1px solid rgba(192, 132, 252, 0.42);
+            border-radius: 22px;
+            padding: 20px 16px;
+            width: 100%;
+            max-width: 400px;
+            max-height: 86vh;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+        }
+
+        .stage-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+            overflow-y: auto;
+            max-height: 320px;
+            padding-right: 2px;
+        }
+
+        .stage-tile {
+            background: rgba(2, 6, 23, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #e2e8f0;
+            border-radius: 10px;
+            padding: 8px 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            font-size: 11px;
+            font-weight: 900;
+            cursor: pointer;
+        }
+
+        .stage-tile.cleared {
+            border-color: rgba(52, 211, 153, 0.55);
+            background: rgba(16, 185, 129, 0.16);
+            color: #6ee7b7;
+        }
+
+        .stage-tile.current {
+            border-color: #c084fc;
+            background: rgba(192, 132, 252, 0.24);
+            color: #ffffff;
+            box-shadow: 0 0 12px rgba(192, 132, 252, 0.4);
+        }
+
+        .stage-tile.boss {
+            border-color: rgba(251, 191, 36, 0.55);
+        }
+
+        .stage-tile.locked {
+            opacity: 0.35;
+            pointer-events: none;
+        }
+
         .leaderboard-modal {
             display: none;
             position: fixed;
@@ -705,8 +795,31 @@
             max-height: 86vh;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 11px;
             box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+        }
+
+        .lb-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .lb-tab-btn {
+            background: rgba(2, 6, 23, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #94a3b8;
+            border-radius: 10px;
+            padding: 8px 6px;
+            font-size: 11px;
+            font-weight: 900;
+            cursor: pointer;
+        }
+
+        .lb-tab-btn.active {
+            background: rgba(251, 191, 36, 0.2);
+            border-color: rgba(251, 191, 36, 0.6);
+            color: #fde68a;
         }
 
         .lb-list {
@@ -714,7 +827,7 @@
             flex-direction: column;
             gap: 6px;
             overflow-y: auto;
-            max-height: 300px;
+            max-height: 270px;
             padding-right: 2px;
         }
 
@@ -860,7 +973,7 @@
         }
 
         .gameover-glass-card {
-            background: rgba(15, 23, 42, 0.84);
+            background: rgba(15, 23, 42, 0.86);
             border: 1px solid rgba(255, 255, 255, 0.24);
             border-radius: 22px;
             padding: 20px 18px;
@@ -868,7 +981,7 @@
             max-width: 370px;
             display: flex;
             flex-direction: column;
-            gap: 11px;
+            gap: 10px;
             text-align: center;
             box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 36px rgba(251, 191, 36, 0.22);
             animation: victoryCardEntrance 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -970,7 +1083,7 @@
             max-width: 360px;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 11px;
             text-align: center;
         }
 
@@ -1060,6 +1173,18 @@
             cursor: pointer;
         }
 
+        .campaign-btn {
+            padding: 12px 16px;
+            font-size: 13px;
+            font-weight: 900;
+            background: linear-gradient(135deg, #a855f7, #7c3aed);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(124, 58, 237, 0.35);
+        }
+
         .invite-btn {
             padding: 12px 16px;
             font-size: 13px;
@@ -1139,6 +1264,7 @@
 
     <div id="arena-wrapper">
         <div id="env-pill">
+            <div id="stage-banner-tag">BÖLÜM 1/50</div>
             <div id="turn-text">HAZIR</div>
             <div id="prev-wind-ghost">Önceki Rüzgar: 0</div>
             <div class="env-bottom-row">
@@ -1220,6 +1346,7 @@
             <h2 style="margin:0; font-size:17px; font-weight:900; color:#38bdf8;">OYUN MENÜSÜ</h2>
             <p style="margin:0; font-size:12px; color:#cbd5e1;">Online maç arka planda aktif kalır.</p>
             <button class="primary-btn" onclick="playSfx('ui_primary'); toggleQuickMenu(false)">▶ Oyuna Devam Et</button>
+            <button class="campaign-btn" onclick="playSfx('ui_primary'); toggleQuickMenu(false); openStageSelect()">🐉 50 Bölüm Haritası</button>
             <button class="lb-open-btn" onclick="playSfx('ui_primary'); openLeaderboard()">🏆 Liderlik Tablosu</button>
             <button class="secondary-btn" onclick="playSfx('ui_back'); exitToMainMenu()">🏠 Ana Menüye Dön</button>
         </div>
@@ -1232,7 +1359,6 @@
             <input type="text" id="nick-input" placeholder="Takma Adın (Nickname)" maxlength="12">
             <div id="status-msg"></div>
 
-            <!-- KARŞILIKLI HAZIRIM LOBİSİ -->
             <div class="lobby-box" id="ready-lobby-box">
                 <div class="lobby-top-row">
                     <span style="color:#38bdf8; letter-spacing:0.6px;">DÜELLO LOBİSİ</span>
@@ -1255,6 +1381,7 @@
             <div class="btn-stack" id="main-buttons">
                 <button class="primary-btn" onclick="playSfx('ui_primary'); startQuickMatch()">⚡ Hızlı Eşleşme (Online)</button>
                 <button class="invite-btn" onclick="playSfx('ui_invite'); createInviteLink()">🔗 Arkadaşını Davet Et</button>
+                <button class="campaign-btn" onclick="playSfx('ui_primary'); openStageSelect()">🐉 50 Bölüm Macera (Canavar Avı)</button>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
                     <button class="secondary-btn" onclick="playSfx('ui_mode'); startOffline('bot')">🤖 Bota Karşı</button>
                     <button class="secondary-btn" onclick="playSfx('ui_mode'); startOffline('local2p')">👥 2 Kişi</button>
@@ -1266,11 +1393,28 @@
         </div>
     </div>
 
+    <!-- 50 BÖLÜM SEÇİM MODALI -->
+    <div class="stage-modal" id="stage-select-modal">
+        <div class="stage-card">
+            <button class="close-x-btn" onclick="playSfx('ui_back'); closeStageSelect()">✕</button>
+            <h2 style="margin:0; font-size:18px; font-weight:900; color:#c084fc; text-align:center;">🐉 50 BÖLÜM MACERA</h2>
+            <div style="font-size:11px; color:#cbd5e1; text-align:center;" id="stage-progress-summary">Geçilen Bölüm: 0 / 50</div>
+            <div class="stage-grid" id="stage-grid-container"></div>
+            <button class="campaign-btn" id="play-next-stage-btn" onclick="playSfx('ui_primary'); startNextUnlockedStage()">▶ Sıradaki Bölümü Oyna</button>
+        </div>
+    </div>
+
     <!-- LİDERLİK TABLOSU & KURTARMA KODU MODALI -->
     <div class="leaderboard-modal" id="leaderboard-modal">
         <div class="leaderboard-card">
             <button class="close-x-btn" onclick="playSfx('ui_back'); closeLeaderboard()">✕</button>
             <h2 style="margin:0; font-size:18px; font-weight:900; color:#fbbf24; text-align:center;">🏆 LİDERLİK TABLOSU</h2>
+
+            <div class="lb-tabs">
+                <button type="button" class="lb-tab-btn active" id="lb-tab-vs" onclick="switchLeaderboardTab('vs')">⚔️ Online VS</button>
+                <button type="button" class="lb-tab-btn" id="lb-tab-campaign" onclick="switchLeaderboardTab('campaign')">🐉 50 Bölüm</button>
+            </div>
+
             <div style="font-size:11px; color:#94a3b8; text-align:center;" id="lb-my-rank-banner">Sıralama yükleniyor...</div>
 
             <div class="lb-list" id="lb-list-container"></div>
@@ -1282,7 +1426,7 @@
                         <div class="info-trigger-wrap" id="recovery-info-wrap">
                             <button type="button" class="info-badge-btn" onclick="toggleInfoTooltip(event)" aria-label="Kurtarma kodu bilgisi">i</button>
                             <div class="info-tooltip-box" id="recovery-info-tooltip">
-                                Sistemimizde klasik üyelik/şifre yoktur. Başka cihazda veya tarayıcıda bu kodu girerek aynı hesabına geçebilir, mevcut galibiyet ve seri geçmişinle oyuna devam edip liderlik tablosundaki puanını aynı hesaba işleyebilirsin.
+                                Sistemimizde klasik üyelik/şifre yoktur. Başka cihazda veya tarayıcıda bu kodu girerek aynı hesabına geçebilir, mevcut galibiyet, seri ve 50 bölüm ilerlemenle oyuna devam edebilirsin.
                             </div>
                         </div>
                         <button type="button" class="icon-btn" onclick="copyMyRecoveryCode()">Kopyala</button>
@@ -1336,6 +1480,7 @@
 let deferredPrompt = null;
 const PWA_STORAGE_KEY = 'stick_blast_pwa_installed_v1';
 const STREAK_STORAGE_KEY = 'stick_blast_win_streak_v1';
+const MAX_STAGE_KEY = 'stick_blast_max_stage_v1';
 const RECONNECT_KEY = 'stick_blast_reconnect_v1';
 const PLAYER_ID_KEY = 'stick_blast_player_id_v1';
 const RECOVERY_CODE_KEY = 'stick_blast_recovery_code_v1';
@@ -1359,6 +1504,10 @@ function ensurePlayerIdentity() {
 const myIdentity = ensurePlayerIdentity();
 
 let winStreak = Number(localStorage.getItem(STREAK_STORAGE_KEY) || '0');
+let maxClearedStage = Math.max(0, Math.min(50, Number(localStorage.getItem(MAX_STAGE_KEY) || '0')));
+let currentCampaignStage = 1;
+let activeLeaderboardTab = 'vs';
+
 let lastMatchSummary = {
     winnerName: '',
     winnerId: 'p1',
@@ -1371,6 +1520,52 @@ let rematchRequestedByMe = false;
 let searchTimerInterval = null;
 let searchElapsedSec = 0;
 let myLobbyReady = false;
+
+const MONSTER_ARCHETYPES = [
+    { key: 'scout', title: 'Gölge İzcisi', color: '#34d399', glow: 'rgba(52, 211, 153, 0.55)', ammo: 'normal' },
+    { key: 'golem', title: 'Kaya Golemi', color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.55)', ammo: 'digger' },
+    { key: 'frost', title: 'Buz Muhafızı', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.6)', ammo: 'ice' },
+    { key: 'plasma', title: 'Plazma Avcısı', color: '#fb7185', glow: 'rgba(251, 113, 133, 0.6)', ammo: 'normal' },
+    { key: 'cyber', title: 'Siber Topçu', color: '#c084fc', glow: 'rgba(192, 132, 252, 0.6)', ammo: 'digger' }
+];
+
+function getCampaignStageConfig(stageNum) {
+    const s = Math.max(1, Math.min(50, Math.floor(stageNum)));
+    const themeOrder = ['cyber', 'desert', 'glacier'];
+    const theme = themeOrder[(s - 1) % themeOrder.length];
+    const isBoss = s % 10 === 0;
+    const arch = MONSTER_ARCHETYPES[(s * 3 + Math.floor(s / 5)) % MONSTER_ARCHETYPES.length];
+
+    const seed1 = Number((((s * 1.37) % (Math.PI * 2))).toFixed(4));
+    const seed2 = Number((((s * 2.71 + 0.9) % (Math.PI * 2))).toFixed(4));
+    const maxWind = Math.min(8, 2 + Math.floor(s / 8));
+    const initialWind = ((s * 5) % (maxWind * 2 + 1)) - maxWind;
+
+    const monsterHp = isBoss ? (140 + s * 2) : (85 + Math.floor(s * 1.8));
+    const damageMult = Number((0.78 + s * 0.014 + (isBoss ? 0.16 : 0)).toFixed(2));
+    const accuracySpread = Math.max(0.8, Number((11.5 - s * 0.21).toFixed(2)));
+    const monsterName = isBoss
+        ? `👑 BOSS ${arch.title.toUpperCase()} (B${s})`
+        : `${arch.title} (B${s})`;
+
+    return {
+        stage: s,
+        theme,
+        isBoss,
+        archetype: arch.key,
+        monsterName,
+        monsterColor: isBoss ? '#fbbf24' : arch.color,
+        monsterGlow: isBoss ? 'rgba(251, 191, 36, 0.7)' : arch.glow,
+        preferredAmmo: arch.ammo,
+        seed1,
+        seed2,
+        maxWind,
+        initialWind,
+        monsterHp,
+        damageMult,
+        accuracySpread
+    };
+}
 
 function toggleInfoTooltip(e) {
     if (e) e.stopPropagation();
@@ -1442,7 +1637,72 @@ function exitToMainMenu() {
     openMenu();
 }
 
-function openLeaderboard() {
+function openStageSelect() {
+    const grid = document.getElementById('stage-grid-container');
+    const summary = document.getElementById('stage-progress-summary');
+    const nextBtn = document.getElementById('play-next-stage-btn');
+    const nextStage = Math.min(50, maxClearedStage + 1);
+
+    summary.innerText = `Geçilen Bölüm: ${maxClearedStage} / 50 • Sıradaki: Bölüm ${nextStage}`;
+    nextBtn.innerText = maxClearedStage >= 50 ? '🏆 50. Bölümü Tekrar Oyna' : `▶ Bölüm ${nextStage} Başlat`;
+
+    let html = '';
+    for (let s = 1; s <= 50; s++) {
+        const cleared = s <= maxClearedStage;
+        const unlocked = s <= maxClearedStage + 1;
+        const isCurrent = s === nextStage;
+        const isBoss = s % 10 === 0;
+        const cls = ['stage-tile'];
+        if (cleared) cls.push('cleared');
+        if (isCurrent) cls.push('current');
+        if (isBoss) cls.push('boss');
+        if (!unlocked) cls.push('locked');
+
+        const badge = isBoss ? '👑' : (cleared ? '✅' : (unlocked ? '⚔️' : '🔒'));
+        html += `<button type="button" class="${cls.join(' ')}" onclick="startCampaignStage(${s})"><span>${badge}</span><span>B${s}</span></button>`;
+    }
+    grid.innerHTML = html;
+    document.getElementById('stage-select-modal').style.display = 'flex';
+}
+
+function closeStageSelect() {
+    document.getElementById('stage-select-modal').style.display = 'none';
+}
+
+function startNextUnlockedStage() {
+    const nextStage = Math.min(50, maxClearedStage + 1);
+    startCampaignStage(nextStage);
+}
+
+function startCampaignStage(stageNum) {
+    playSfx('ui_primary');
+    closeStageSelect();
+    hideReadyLobby();
+    gameMode = 'campaign';
+    currentCampaignStage = Math.max(1, Math.min(50, stageNum));
+    const cfg = getCampaignStageConfig(currentCampaignStage);
+    const myName = getNickname();
+
+    document.getElementById('conn-badge').innerText = `BÖLÜM ${cfg.stage}/50`;
+    document.getElementById('menu-modal').style.display = 'none';
+    setupMatch(cfg.theme, cfg.seed1, cfg.seed2, cfg.initialWind, myName, cfg.monsterName, cfg);
+}
+
+function switchLeaderboardTab(tab) {
+    activeLeaderboardTab = tab === 'campaign' ? 'campaign' : 'vs';
+    document.getElementById('lb-tab-vs').classList.toggle('active', activeLeaderboardTab === 'vs');
+    document.getElementById('lb-tab-campaign').classList.toggle('active', activeLeaderboardTab === 'campaign');
+    fetchLeaderboard();
+}
+
+function openLeaderboard(defaultTab = null) {
+    if (defaultTab) {
+        activeLeaderboardTab = defaultTab === 'campaign' ? 'campaign' : 'vs';
+    } else if (gameMode === 'campaign') {
+        activeLeaderboardTab = 'campaign';
+    }
+    document.getElementById('lb-tab-vs').classList.toggle('active', activeLeaderboardTab === 'vs');
+    document.getElementById('lb-tab-campaign').classList.toggle('active', activeLeaderboardTab === 'campaign');
     document.getElementById('my-recovery-code').innerText = myIdentity.recoveryCode;
     document.getElementById('recovery-feedback').innerText = '';
     document.getElementById('leaderboard-modal').style.display = 'flex';
@@ -1461,32 +1721,40 @@ async function fetchLeaderboard() {
     listEl.innerHTML = '<div style="font-size:11px; color:#94a3b8; text-align:center; padding:12px;">Yükleniyor...</div>';
 
     try {
-        const res = await fetch(`./api/leaderboard?playerId=${encodeURIComponent(myIdentity.playerId)}`);
+        const res = await fetch(`./api/leaderboard?playerId=${encodeURIComponent(myIdentity.playerId)}&mode=${encodeURIComponent(activeLeaderboardTab)}`);
         const data = await res.json();
         const rows = Array.isArray(data.top) ? data.top : [];
 
-        if (data.me && data.me.rank) {
-            bannerEl.innerText = `Senin Sıran: #${data.me.rank} • ${data.me.wins} Galibiyet • En İyi Seri 🔥 ${data.me.best_streak}`;
+        if (activeLeaderboardTab === 'campaign') {
+            if (data.me && data.me.rank) {
+                bannerEl.innerText = `Senin Sıran: #${data.me.rank} • Bölüm ${data.me.max_stage}/50 • ${data.me.wins} Galibiyet`;
+            } else {
+                bannerEl.innerText = `Yerel İlerlemen: ${maxClearedStage}/50 • İlk bölüm zaferinle tabloya gir!`;
+            }
         } else {
-            bannerEl.innerText = 'İlk online galibiyetinle tabloya gir!';
+            if (data.me && data.me.rank) {
+                bannerEl.innerText = `Senin Sıran: #${data.me.rank} • ${data.me.wins} Galibiyet • En İyi Seri 🔥 ${data.me.best_streak}`;
+            } else {
+                bannerEl.innerText = 'İlk online galibiyetinle tabloya gir!';
+            }
         }
 
         if (rows.length === 0) {
-            listEl.innerHTML = '<div style="font-size:11px; color:#94a3b8; text-align:center; padding:12px;">Henüz kayıtlı galibiyet yok. İlk zaferi sen al!</div>';
+            listEl.innerHTML = '<div style="font-size:11px; color:#94a3b8; text-align:center; padding:12px;">Henüz kayıt yok. İlk zaferi sen al!</div>';
             return;
         }
 
         listEl.innerHTML = rows.map((item, idx) => {
             const isMe = item.player_id === myIdentity.playerId;
             const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+            const metricsHtml = activeLeaderboardTab === 'campaign'
+                ? `<span style="color:#c084fc;">B${item.max_stage || 0}/50</span><span style="color:#34d399;">${item.wins}G</span>`
+                : `<span style="color:#34d399;">${item.wins}G</span><span style="color:#fbbf24;">🔥${item.best_streak}</span>`;
             return `
                 <div class="lb-row ${isMe ? 'me' : ''}">
                     <span class="lb-rank">${medal}</span>
                     <span class="lb-name">${escapeHtml(item.nickname)}${isMe ? ' (Sen)' : ''}</span>
-                    <span class="lb-metrics">
-                        <span style="color:#34d399;">${item.wins}G</span>
-                        <span style="color:#fbbf24;">🔥${item.best_streak}</span>
-                    </span>
+                    <span class="lb-metrics">${metricsHtml}</span>
                 </div>
             `;
         }).join('');
@@ -1494,6 +1762,21 @@ async function fetchLeaderboard() {
         bannerEl.innerText = 'Liderlik tablosuna şu an ulaşılamıyor.';
         listEl.innerHTML = '';
     }
+}
+
+async function syncCampaignStageProgress(clearedStage) {
+    try {
+        await fetch('./api/stage-progress', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                playerId: myIdentity.playerId,
+                nickname: getNickname(),
+                recoveryCode: myIdentity.recoveryCode,
+                clearedStage
+            })
+        });
+    } catch {}
 }
 
 function escapeHtml(str) {
@@ -1542,6 +1825,10 @@ async function recoverAccountByCode() {
         localStorage.setItem(RECOVERY_CODE_KEY, data.account.recovery_code);
         localStorage.setItem('stick_nick', data.account.nickname);
         localStorage.setItem(STREAK_STORAGE_KEY, String(data.account.best_streak || 0));
+        if (typeof data.account.max_stage === 'number') {
+            maxClearedStage = Math.max(maxClearedStage, Math.min(50, data.account.max_stage));
+            localStorage.setItem(MAX_STAGE_KEY, String(maxClearedStage));
+        }
 
         myIdentity.playerId = data.account.player_id;
         myIdentity.recoveryCode = data.account.recovery_code;
@@ -1551,7 +1838,7 @@ async function recoverAccountByCode() {
         document.getElementById('my-recovery-code').innerText = myIdentity.recoveryCode;
         input.value = '';
         fb.style.color = '#34d399';
-        fb.innerText = `Hesap yüklendi: ${data.account.nickname} (${data.account.wins}G • 🔥${data.account.best_streak}) — Yeni maçların bu hesaba işlenir.`;
+        fb.innerText = `Hesap yüklendi: ${data.account.nickname} (${data.account.wins}G • B${maxClearedStage}/50)`;
 
         if (gameMode === 'online' && socket && socket.readyState === WebSocket.OPEN) {
             sendNet({
@@ -1702,6 +1989,17 @@ function requestRematch() {
     const feedback = document.getElementById('share-feedback');
     const rematchBtn = document.getElementById('rematch-btn');
 
+    if (gameMode === 'campaign') {
+        const playerWon = p1 && p1.hp > 0;
+        if (playerWon) {
+            const nextStage = Math.min(50, currentCampaignStage + 1);
+            startCampaignStage(nextStage);
+        } else {
+            startCampaignStage(currentCampaignStage);
+        }
+        return;
+    }
+
     if (gameMode === 'online') {
         rematchRequestedByMe = true;
         rematchBtn.disabled = true;
@@ -1732,9 +2030,12 @@ function startNewMatchWithFreshWorld() {
 
 (function buildRulerTicks() {
     const ticksEl = document.getElementById('ruler-ticks');
-    for (let i = 0; i <= 20; i++) {
+    for (let i = 0; i <= 100; i++) {
         const tick = document.createElement('div');
-        tick.className = 'ruler-tick' + (i % 2 === 0 ? ' major' : '');
+        let cls = 'ruler-tick';
+        if (i % 10 === 0) cls += ' major';
+        else if (i % 5 === 0) cls += ' mid';
+        tick.className = cls;
         ticksEl.appendChild(tick);
     }
 })();
@@ -1758,11 +2059,51 @@ const GRAVITY = 0.26;
 const POWER_TO_SPEED = 0.27;
 
 const THEMES = {
-    cyber: { skyTop: '#090d16', skyBot: '#172554', groundTop: '#1e293b', groundBot: '#0f172a', crust: '#38bdf8', particle: 'rgba(56, 189, 248, 0.5)' },
-    desert: { skyTop: '#1c1017', skyBot: '#451a2b', groundTop: '#78350f', groundBot: '#451a03', crust: '#fbbf24', particle: 'rgba(251, 191, 36, 0.5)' },
-    glacier: { skyTop: '#081b29', skyBot: '#164e63', groundTop: '#cffafe', groundBot: '#0e7490', crust: '#ffffff', particle: 'rgba(255, 255, 255, 0.7)' }
+    cyber: {
+        skyTop: '#060a14',
+        skyMid: '#0f1c3f',
+        skyBot: '#1d356b',
+        ridgeFar: '#0b1530',
+        ridgeNear: '#13244b',
+        groundTop: '#24344d',
+        groundMid: '#152033',
+        groundBot: '#090f1d',
+        crust: '#38bdf8',
+        crustGlow: 'rgba(56, 189, 248, 0.7)',
+        strata: 'rgba(56, 189, 248, 0.14)',
+        particle: 'rgba(56, 189, 248, 0.55)'
+    },
+    desert: {
+        skyTop: '#160b14',
+        skyMid: '#3b1528',
+        skyBot: '#6b2737',
+        ridgeFar: '#27101d',
+        ridgeNear: '#471b2b',
+        groundTop: '#92400e',
+        groundMid: '#682c0b',
+        groundBot: '#381504',
+        crust: '#fbbf24',
+        crustGlow: 'rgba(251, 191, 36, 0.7)',
+        strata: 'rgba(251, 191, 36, 0.15)',
+        particle: 'rgba(251, 191, 36, 0.55)'
+    },
+    glacier: {
+        skyTop: '#051422',
+        skyMid: '#0f3952',
+        skyBot: '#1c6382',
+        ridgeFar: '#0a273b',
+        ridgeNear: '#144461',
+        groundTop: '#e0f2fe',
+        groundMid: '#38bdf8',
+        groundBot: '#0c4a6e',
+        crust: '#ffffff',
+        crustGlow: 'rgba(224, 242, 254, 0.85)',
+        strata: 'rgba(255, 255, 255, 0.22)',
+        particle: 'rgba(255, 255, 255, 0.72)'
+    }
 };
 let currentThemeKey = 'cyber';
+let activeStageConfig = null;
 
 let wind = 0;
 let previousWind = null;
@@ -1857,20 +2198,21 @@ function toggleLobbyReady() {
     sendNet({ type: 'player_ready', ready: !myLobbyReady });
 }
 
-function updateHpBarVisual(playerKey, hp) {
-    const clamped = Math.max(0, Math.min(100, Math.round(hp)));
+function updateHpBarVisual(playerKey, hp, maxHp = 100) {
+    const clamped = Math.max(0, Math.round(hp));
+    const pct = Math.max(0, Math.min(100, (clamped / Math.max(1, maxHp)) * 100));
     const valEl = document.getElementById(`${playerKey}-hp-val`);
     const fillEl = document.getElementById(`${playerKey}-hp-fill`);
     if (!valEl || !fillEl) return;
 
     valEl.innerText = `${clamped} HP`;
-    fillEl.style.width = `${clamped}%`;
+    fillEl.style.width = `${pct}%`;
 
-    if (clamped > 60) {
+    if (pct > 60) {
         fillEl.style.background = 'linear-gradient(90deg, #16a34a, #22c55e)';
         fillEl.style.boxShadow = '0 0 10px rgba(34, 197, 94, 0.55)';
         valEl.style.color = '#4ade80';
-    } else if (clamped > 30) {
+    } else if (pct > 30) {
         fillEl.style.background = 'linear-gradient(90deg, #d97706, #fbbf24)';
         fillEl.style.boxShadow = '0 0 10px rgba(251, 191, 36, 0.55)';
         valEl.style.color = '#fbbf24';
@@ -2355,18 +2697,23 @@ function playExplosionSound(isDigger = false) {
     noise.start();
 }
 
-const ambientParticles = Array.from({ length: 36 }, () => ({
+const ambientParticles = Array.from({ length: 42 }, () => ({
     x: Math.random() * W,
     y: Math.random() * H,
-    r: Math.random() * 2.5 + 1,
+    r: Math.random() * 2.4 + 0.9,
     speedY: Math.random() * 0.8 + 0.3
 }));
 
 let terrain = [];
+let ridgeFar = [];
+let ridgeNear = [];
+
 function buildTerrain(seed1 = Math.random() * Math.PI * 2, seed2 = Math.random() * Math.PI * 2) {
     for (let x = 0; x < W; x++) {
         const h = 465 + Math.sin(x * 0.0065 + seed1) * 75 + Math.cos(x * 0.018 + seed2) * 32;
         terrain[x] = Math.floor(h);
+        ridgeFar[x] = Math.floor(245 + Math.sin(x * 0.004 + seed2) * 58 + Math.cos(x * 0.011 + seed1) * 24);
+        ridgeNear[x] = Math.floor(330 + Math.cos(x * 0.0055 + seed1) * 48 + Math.sin(x * 0.015 + seed2) * 20);
     }
 }
 
@@ -2438,7 +2785,7 @@ function addFloatingText(x, y, text, color) {
 function isHiddenFromMe(unit) {
     if (!unit || !unit.isInvisible) return false;
     if (gameMode === 'online') return unit.id !== onlineRole;
-    if (gameMode === 'bot') return unit.id === 'p2';
+    if (gameMode === 'bot' || gameMode === 'campaign') return unit.id === 'p2';
     if (gameMode === 'local2p') {
         const viewerId = turn === 'animating' ? lastShooter : turn;
         return unit.id !== viewerId;
@@ -2447,14 +2794,18 @@ function isHiddenFromMe(unit) {
 }
 
 class Stickman {
-    constructor(id, x, color, glow, name) {
+    constructor(id, x, color, glow, name, options = {}) {
         this.id = id;
         this.x = x;
         this.y = 0;
         this.color = color;
         this.glow = glow;
         this.name = name;
-        this.hp = 100;
+        this.maxHp = options.maxHp || 100;
+        this.hp = this.maxHp;
+        this.isMonster = !!options.isMonster;
+        this.isBoss = !!options.isBoss;
+        this.archetype = options.archetype || 'human';
         this.angle = 45;
         this.facing = id === 'p1' ? 1 : -1;
         this.fuel = 100;
@@ -2480,55 +2831,69 @@ class Stickman {
         }
     }
 
-    draw() {
-        if (isHiddenFromMe(this)) return;
-
+    drawMonster(footY, hipY, shoulderY, headY, swing, drawAngle, rad, handX, handY) {
+        const scale = this.isBoss ? 1.24 : 1.06;
         ctx.save();
-        if (this.isInvisible) ctx.globalAlpha = 0.22;
-        ctx.shadowColor = this.frozenTurns > 0 ? '#38bdf8' : (powerArmed[this.id] ? '#fbbf24' : this.glow);
-        ctx.shadowBlur = this.isInvisible ? 4 : (powerArmed[this.id] ? 22 : 15);
+        ctx.translate(this.x, footY);
+        ctx.scale(scale, scale);
+        ctx.translate(-this.x, -footY);
 
-        const footY = this.y;
-        const hipY = footY - 22;
-        const shoulderY = hipY - 22;
-        const headY = shoulderY - 13;
-        const swing = this.isMoving ? Math.sin(this.walkPhase) * 12 : 0;
+        if (turn === this.id && !gameOver) {
+            ctx.strokeStyle = this.color;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.ellipse(this.x, footY + 2, 26, 6, 0, 0, Math.PI * 2);
+            ctx.stroke();
+        }
 
-        ctx.fillStyle = this.color;
-        ctx.globalAlpha = this.isInvisible ? 0.16 : 0.65;
-        ctx.beginPath();
-        ctx.moveTo(this.x, shoulderY + 1);
-        ctx.lineTo(this.x - this.facing * (18 + Math.abs(swing) * 0.4), hipY + 7);
-        ctx.lineTo(this.x - this.facing * 5, hipY + 9);
-        ctx.closePath();
-        ctx.fill();
-        ctx.globalAlpha = this.isInvisible ? 0.22 : 1;
-
-        ctx.strokeStyle = this.frozenTurns > 0 ? '#7dd3fc' : '#f8fafc';
-        ctx.lineWidth = 4.2;
+        // Koyu dış kontur (keskin netlik için)
+        ctx.strokeStyle = '#020617';
+        ctx.lineWidth = 9;
         ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
         ctx.beginPath();
-        ctx.moveTo(this.x - swing * 0.35, hipY - 8);
+        ctx.moveTo(this.x - swing * 0.4, hipY - 6);
         ctx.lineTo(this.x - swing, footY);
-        ctx.moveTo(this.x + swing * 0.35, hipY - 8);
+        ctx.moveTo(this.x + swing * 0.4, hipY - 6);
         ctx.lineTo(this.x + swing, footY);
         ctx.moveTo(this.x, hipY);
         ctx.lineTo(this.x, shoulderY);
         ctx.stroke();
 
-        ctx.fillStyle = this.color;
+        // Canavar zırhlı gövde ve bacaklar
+        ctx.strokeStyle = this.frozenTurns > 0 ? '#7dd3fc' : this.color;
+        ctx.lineWidth = 5.4;
         ctx.beginPath();
-        ctx.arc(this.x, shoulderY, 3.2, 0, Math.PI * 2);
-        ctx.arc(this.x, hipY, 3.2, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(this.x - swing * 0.4, hipY - 6);
+        ctx.lineTo(this.x - swing, footY);
+        ctx.moveTo(this.x + swing * 0.4, hipY - 6);
+        ctx.lineTo(this.x + swing, footY);
+        ctx.moveTo(this.x, hipY);
+        ctx.lineTo(this.x, shoulderY);
+        ctx.stroke();
 
-        const drawAngle = this.facing === 1 ? this.angle : (180 - this.angle);
-        const rad = (drawAngle * Math.PI) / 180;
-        const handX = this.x + Math.cos(rad) * 20;
-        const handY = shoulderY - Math.sin(rad) * 20;
-
+        // Omuz dikenleri
+        ctx.fillStyle = '#0f172a';
         ctx.strokeStyle = this.color;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(this.x - 16, shoulderY + 3);
+        ctx.lineTo(this.x - 23, shoulderY - 9);
+        ctx.lineTo(this.x - 7, shoulderY - 2);
+        ctx.moveTo(this.x + 16, shoulderY + 3);
+        ctx.lineTo(this.x + 23, shoulderY - 9);
+        ctx.lineTo(this.x + 7, shoulderY - 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Kol ve organik plazma topu
+        ctx.strokeStyle = '#020617';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(this.x, shoulderY);
+        ctx.lineTo(handX, handY);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#f8fafc';
         ctx.lineWidth = 4.5;
         ctx.beginPath();
         ctx.moveTo(this.x, shoulderY);
@@ -2538,67 +2903,208 @@ class Stickman {
         ctx.save();
         ctx.translate(handX, handY);
         ctx.rotate(-rad);
-        ctx.fillStyle = '#1e293b';
-        ctx.strokeStyle = '#e2e8f0';
-        ctx.lineWidth = 1.5;
+        ctx.fillStyle = '#090d16';
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.roundRect(-5, -4.5, 17, 9, 3);
+        ctx.roundRect(-6, -6, 20, 12, 4);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = powerArmed[this.id] ? '#fbbf24' : this.color;
-        ctx.fillRect(10, -3, 3, 6);
+        ctx.fillStyle = '#fb7185';
+        ctx.fillRect(11, -3.5, 4, 7);
         ctx.restore();
 
-        ctx.beginPath();
-        ctx.arc(this.x, headY, 10, 0, Math.PI * 2);
-        ctx.fillStyle = '#0f172a';
-        ctx.fill();
-        ctx.lineWidth = 3.5;
+        // Boynuzlu yaratık kafası
+        ctx.fillStyle = '#090d16';
         ctx.strokeStyle = this.color;
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.arc(this.x, headY, 12, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
 
+        // Boynuzlar
         ctx.fillStyle = this.color;
         ctx.beginPath();
-        ctx.roundRect(this.x + (this.facing === 1 ? 0 : -8), headY - 4, 8, 4.5, 2);
+        ctx.moveTo(this.x - 9, headY - 7);
+        ctx.lineTo(this.x - 16, headY - 21);
+        ctx.lineTo(this.x - 3, headY - 11);
+        ctx.moveTo(this.x + 9, headY - 7);
+        ctx.lineTo(this.x + 16, headY - 21);
+        ctx.lineTo(this.x + 3, headY - 11);
         ctx.fill();
 
-        ctx.shadowBlur = 0;
-        ctx.font = '700 13px Inter, sans-serif';
-        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        // Parlayan tek/çift yaratık gözü
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.roundRect(this.x + (this.facing === 1 ? 1 : -10), headY - 4, 9, 5, 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    draw() {
+        if (isHiddenFromMe(this)) return;
+
+        ctx.save();
+        if (this.isInvisible) ctx.globalAlpha = 0.24;
+
+        const footY = this.y;
+        const hipY = footY - 22;
+        const shoulderY = hipY - 22;
+        const headY = shoulderY - 14;
+        const swing = this.isMoving ? Math.sin(this.walkPhase) * 12 : 0;
+        const drawAngle = this.facing === 1 ? this.angle : (180 - this.angle);
+        const rad = (drawAngle * Math.PI) / 180;
+        const handX = this.x + Math.cos(rad) * 21;
+        const handY = shoulderY - Math.sin(rad) * 21;
+
+        if (this.isMonster) {
+            this.drawMonster(footY, hipY, shoulderY, headY, swing, drawAngle, rad, handX, handY);
+        } else {
+            // Aktif oyuncu yer halkası
+            if (turn === this.id && !gameOver) {
+                ctx.strokeStyle = powerArmed[this.id] ? '#fbbf24' : this.color;
+                ctx.lineWidth = 2.4;
+                ctx.beginPath();
+                ctx.ellipse(this.x, footY + 2, 22, 5.5, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // Dinamik pelerin
+            ctx.fillStyle = this.color;
+            ctx.globalAlpha = this.isInvisible ? 0.16 : 0.72;
+            ctx.beginPath();
+            ctx.moveTo(this.x, shoulderY + 1);
+            ctx.lineTo(this.x - this.facing * (19 + Math.abs(swing) * 0.45), hipY + 7);
+            ctx.lineTo(this.x - this.facing * 5, hipY + 9);
+            ctx.closePath();
+            ctx.fill();
+            ctx.globalAlpha = this.isInvisible ? 0.24 : 1;
+
+            // Keskin koyu dış kontur (arka plandan net ayrım için)
+            ctx.strokeStyle = '#020617';
+            ctx.lineWidth = 7.6;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(this.x - swing * 0.35, hipY - 8);
+            ctx.lineTo(this.x - swing, footY);
+            ctx.moveTo(this.x + swing * 0.35, hipY - 8);
+            ctx.lineTo(this.x + swing, footY);
+            ctx.moveTo(this.x, hipY);
+            ctx.lineTo(this.x, shoulderY);
+            ctx.stroke();
+
+            // Ana parlak gövde ve bacaklar
+            ctx.strokeStyle = this.frozenTurns > 0 ? '#7dd3fc' : '#ffffff';
+            ctx.lineWidth = 4.4;
+            ctx.beginPath();
+            ctx.moveTo(this.x - swing * 0.35, hipY - 8);
+            ctx.lineTo(this.x - swing, footY);
+            ctx.moveTo(this.x + swing * 0.35, hipY - 8);
+            ctx.lineTo(this.x + swing, footY);
+            ctx.moveTo(this.x, hipY);
+            ctx.lineTo(this.x, shoulderY);
+            ctx.stroke();
+
+            // Omuz & kemer eklem vurguları
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+            ctx.arc(this.x, shoulderY, 3.6, 0, Math.PI * 2);
+            ctx.arc(this.x, hipY, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Kol konturu ve ana çizgisi
+            ctx.strokeStyle = '#020617';
+            ctx.lineWidth = 7.4;
+            ctx.beginPath();
+            ctx.moveTo(this.x, shoulderY);
+            ctx.lineTo(handX, handY);
+            ctx.stroke();
+
+            ctx.strokeStyle = this.color;
+            ctx.lineWidth = 4.4;
+            ctx.beginPath();
+            ctx.moveTo(this.x, shoulderY);
+            ctx.lineTo(handX, handY);
+            ctx.stroke();
+
+            // Modern fırlatıcı silah
+            ctx.save();
+            ctx.translate(handX, handY);
+            ctx.rotate(-rad);
+            ctx.fillStyle = '#0f172a';
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.roundRect(-5, -5, 19, 10, 3);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = powerArmed[this.id] ? '#fbbf24' : this.color;
+            ctx.fillRect(11, -3.5, 4, 7);
+            ctx.restore();
+
+            // Kafa ve vizör
+            ctx.beginPath();
+            ctx.arc(this.x, headY, 10.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#090d16';
+            ctx.fill();
+            ctx.lineWidth = 3.6;
+            ctx.strokeStyle = powerArmed[this.id] ? '#fbbf24' : this.color;
+            ctx.stroke();
+
+            ctx.fillStyle = powerArmed[this.id] ? '#fbbf24' : this.color;
+            ctx.beginPath();
+            ctx.roundRect(this.x + (this.facing === 1 ? 0 : -8.5), headY - 4, 8.5, 4.8, 2);
+            ctx.fill();
+        }
+
+        // İsim etiketi (koyu arka planlı net okuma)
+        ctx.font = '800 12.5px Inter, sans-serif';
         ctx.textAlign = 'center';
         const tags = [];
         if (this.isInvisible) tags.push(`Görünmez ${this.invisibleTurns}T`);
         if (powerArmed[this.id]) tags.push('POWER +50%');
-        const tagText = tags.length ? ` (${tags.join(' • ')})` : '';
-        ctx.fillText(this.name + tagText, this.x, headY - 19);
+        const label = this.name + (tags.length ? ` (${tags.join(' • ')})` : '');
+        const labelY = headY - (this.isBoss ? 30 : 21);
+        const tw = ctx.measureText(label).width;
+
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+        ctx.beginPath();
+        ctx.roundRect(this.x - tw / 2 - 7, labelY - 12, tw + 14, 17, 6);
+        ctx.fill();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(label, this.x, labelY);
 
         if (this.frozenTurns > 0) {
             ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
             ctx.strokeStyle = '#bae6fd';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.roundRect(this.x - 21, headY - 16, 42, 76, 9);
+            ctx.roundRect(this.x - 22, headY - 17, 44, 78, 9);
             ctx.fill();
             ctx.stroke();
         }
 
-        if (turn === this.id && !gameOver && this.frozenTurns === 0) {
-            const aimEndX = handX + Math.cos(rad) * 84;
-            const aimEndY = handY - Math.sin(rad) * 84;
+        if (turn === this.id && !gameOver && this.frozenTurns === 0 && !this.isMonster) {
+            const aimEndX = handX + Math.cos(rad) * 86;
+            const aimEndY = handY - Math.sin(rad) * 86;
             ctx.beginPath();
             ctx.setLineDash([4, 6]);
             ctx.moveTo(handX + Math.cos(rad) * 15, handY - Math.sin(rad) * 15);
             ctx.lineTo(aimEndX, aimEndY);
-            ctx.strokeStyle = powerArmed[this.id] ? '#fbbf24' : 'rgba(251, 191, 36, 0.88)';
-            ctx.lineWidth = powerArmed[this.id] ? 2.6 : 2;
+            ctx.strokeStyle = powerArmed[this.id] ? '#fbbf24' : 'rgba(251, 191, 36, 0.92)';
+            ctx.lineWidth = powerArmed[this.id] ? 2.8 : 2.2;
             ctx.stroke();
 
             if (wind !== 0) {
                 ctx.beginPath();
                 ctx.moveTo(aimEndX, aimEndY);
                 ctx.lineTo(aimEndX + wind * 5.5, aimEndY + 6);
-                ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
-                ctx.lineWidth = 1.6;
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+                ctx.lineWidth = 1.8;
                 ctx.stroke();
             }
             ctx.setLineDash([]);
@@ -2615,13 +3121,16 @@ class Stickman {
 }
 
 class Shell {
-    constructor(x, y, angle, power, ammoType, ownerId, isPlane = false, hasPowerBoost = false) {
+    constructor(x, y, angle, power, ammoType, ownerId, isPlane = false, hasPowerBoost = false, damageMult = 1.0) {
         this.x = x;
         this.y = y;
         this.ownerId = ownerId;
         this.ammoType = ammoType;
         this.isPlane = isPlane;
         this.hasPowerBoost = hasPowerBoost;
+        this.damageMult = damageMult;
+
+        // Power aktif olsa bile çıkış hızı sabit kalır (yalnızca hasar artar)
         const rad = (angle * Math.PI) / 180;
         const speed = power * POWER_TO_SPEED;
         this.vx = Math.cos(rad) * speed;
@@ -2777,7 +3286,7 @@ function activatePowerBoost() {
     const unit = ctrlId === 'p1' ? p1 : p2;
     if (unit && !isHiddenFromMe(unit)) {
         spawnPowerBurst(unit.x, unit.y - 28);
-        addFloatingText(unit.x, unit.y - 72, '⚡ POWER +50%!', '#fbbf24');
+        addFloatingText(unit.x, unit.y - 72, '⚡ POWER +50% HASAR!', '#fbbf24');
     }
 
     sendNet({ type: 'activate_power', player: ctrlId });
@@ -2786,12 +3295,12 @@ function activatePowerBoost() {
 }
 
 function detonate(shell) {
-    const { x, y, ammoType, ownerId, hasPowerBoost } = shell;
-    const mult = hasPowerBoost ? 1.5 : 1.0;
+    const { x, y, ammoType, ownerId, hasPowerBoost, damageMult } = shell;
+    const mult = (hasPowerBoost ? 1.5 : 1.0) * (damageMult || 1.0);
 
     playExplosionSound(ammoType === 'digger');
     shakeTime = hasPowerBoost ? 18 : 13;
-    shakeIntensity = (ammoType === 'digger' ? 9 : 6) * mult;
+    shakeIntensity = (ammoType === 'digger' ? 9 : 6) * (hasPowerBoost ? 1.35 : 1.0);
 
     const radius = ammoType === 'digger' ? 86 : (ammoType === 'ice' ? 48 : 52);
     const pColor = hasPowerBoost ? '#f43f5e' : (ammoType === 'digger' ? '#c084fc' : (ammoType === 'ice' ? '#38bdf8' : '#fbbf24'));
@@ -2872,6 +3381,8 @@ function openMenu() {
     clearInterval(localTimerInterval);
     gameOver = true;
     rematchRequestedByMe = false;
+    activeStageConfig = null;
+    document.getElementById('stage-banner-tag').style.display = 'none';
     document.getElementById('conn-badge').innerText = 'MENÜ';
     document.getElementById('timer-display').classList.remove('urgent');
     document.getElementById('gameover-modal').style.display = 'none';
@@ -2883,6 +3394,7 @@ function openMenu() {
 
 function startOffline(mode) {
     hideReadyLobby();
+    activeStageConfig = null;
     gameMode = mode;
     const myName = getNickname();
     const oppName = mode === 'bot' ? 'BOT-X' : 'Oyuncu 2';
@@ -2894,6 +3406,7 @@ function startOffline(mode) {
 }
 
 function startQuickMatch() {
+    activeStageConfig = null;
     const myName = getNickname();
     connectSocket((ws) => {
         ws.send(JSON.stringify({
@@ -2906,6 +3419,7 @@ function startQuickMatch() {
 }
 
 function createInviteLink() {
+    activeStageConfig = null;
     const myName = getNickname();
     const code = Math.random().toString(36).substring(2, 7).toUpperCase();
     const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${code}`;
@@ -2929,6 +3443,7 @@ function createInviteLink() {
 }
 
 function joinInvitedRoom(code) {
+    activeStageConfig = null;
     const myName = getNickname();
     connectSocket((ws) => {
         ws.send(JSON.stringify({
@@ -2990,7 +3505,7 @@ function connectSocket(onOpenCallback, isReconnect = false) {
         stopSearchTimer();
         hideReadyLobby();
         if (!isReconnect) {
-            document.getElementById('status-msg').innerText = 'Online sunucuya ulaşılamadı. Bota karşı veya 2 Kişi oynayabilirsin.';
+            document.getElementById('status-msg').innerText = 'Online sunucuya ulaşılamadı. Bota karşı veya 50 Bölüm Macera oynayabilirsin.';
             document.getElementById('main-buttons').style.display = 'flex';
             document.getElementById('cancel-wait-btn').style.display = 'none';
         }
@@ -3069,7 +3584,7 @@ function connectSocket(onOpenCallback, isReconnect = false) {
             const unit = who === 'p1' ? p1 : p2;
             if (unit && !isHiddenFromMe(unit)) {
                 spawnPowerBurst(unit.x, unit.y - 28);
-                addFloatingText(unit.x, unit.y - 72, '⚡ POWER +50%!', '#fbbf24');
+                addFloatingText(unit.x, unit.y - 72, '⚡ POWER +50% HASAR!', '#fbbf24');
             }
             updateRageAndPowerUI();
             syncUI();
@@ -3151,7 +3666,7 @@ function canLocalControl() {
     if (gameOver || turn === 'animating') return false;
     const active = getActiveUnit();
     if (active && active.frozenTurns > 0) return false;
-    if (gameMode === 'bot') return turn === 'p1';
+    if (gameMode === 'bot' || gameMode === 'campaign') return turn === 'p1';
     if (gameMode === 'local2p') return true;
     if (gameMode === 'online') return turn === onlineRole;
     return false;
@@ -3281,12 +3796,28 @@ function useHeal() {
     syncUI();
 }
 
-function setupMatch(themeKey, seed1, seed2, initialWind, name1, name2) {
+function setupMatch(themeKey, seed1, seed2, initialWind, name1, name2, stageCfg = null) {
+    activeStageConfig = stageCfg;
     currentThemeKey = THEMES[themeKey] ? themeKey : 'cyber';
     buildTerrain(seed1, seed2);
 
     p1 = new Stickman('p1', 180, '#38bdf8', 'rgba(56, 189, 248, 0.55)', name1);
-    p2 = new Stickman('p2', 1020, '#fb7185', 'rgba(251, 113, 133, 0.55)', name2);
+    p2 = stageCfg
+        ? new Stickman('p2', 1020, stageCfg.monsterColor, stageCfg.monsterGlow, name2, {
+            maxHp: stageCfg.monsterHp,
+            isMonster: true,
+            isBoss: stageCfg.isBoss,
+            archetype: stageCfg.archetype
+        })
+        : new Stickman('p2', 1020, '#fb7185', 'rgba(251, 113, 133, 0.55)', name2);
+
+    const stageTag = document.getElementById('stage-banner-tag');
+    if (stageCfg) {
+        stageTag.style.display = 'block';
+        stageTag.innerText = stageCfg.isBoss ? `👑 BÖLÜM ${stageCfg.stage}/50 • BOSS` : `🐉 BÖLÜM ${stageCfg.stage}/50`;
+    } else {
+        stageTag.style.display = 'none';
+    }
 
     document.getElementById('p1-label').innerText = name1;
     document.getElementById('p2-label').innerText = name2;
@@ -3326,7 +3857,7 @@ function setupMatch(themeKey, seed1, seed2, initialWind, name1, name2) {
     refreshActionButtonsUI();
     updateWindUI();
     updateTurnBanner();
-    updateGhostMarker('p1');
+    syncMyGhostMarker();
     syncUI();
     startLocalTimerIfNeeded();
 }
@@ -3337,6 +3868,9 @@ function updateTurnBanner() {
         const isMe = turn === onlineRole;
         turnEl.innerText = isMe ? 'SIRA SENDE' : 'RAKİP SIRASI';
         turnEl.style.color = isMe ? 'var(--accent-blue)' : 'var(--accent-red)';
+    } else if (gameMode === 'campaign') {
+        turnEl.innerText = turn === 'p1' ? 'SIRA SENDE' : 'CANAVAR SIRASI';
+        turnEl.style.color = turn === 'p1' ? 'var(--accent-blue)' : 'var(--accent-red)';
     } else if (gameMode === 'bot') {
         turnEl.innerText = turn === 'p1' ? 'SIRA SENDE' : 'BOT SIRASI';
         turnEl.style.color = turn === 'p1' ? 'var(--accent-blue)' : 'var(--accent-red)';
@@ -3344,6 +3878,14 @@ function updateTurnBanner() {
         turnEl.innerText = `SIRA: ${getActiveUnit().name}`;
         turnEl.style.color = turn === 'p1' ? 'var(--accent-blue)' : 'var(--accent-red)';
     }
+}
+
+function getNextLocalWind() {
+    if (activeStageConfig) {
+        const mw = activeStageConfig.maxWind || 5;
+        return Math.floor(Math.random() * (mw * 2 + 1)) - mw;
+    }
+    return Math.floor(Math.random() * 11) - 5;
 }
 
 function startLocalTimerIfNeeded() {
@@ -3358,7 +3900,7 @@ function startLocalTimerIfNeeded() {
         if (turnTimer <= 0) {
             const next = turn === 'p1' ? 'p2' : 'p1';
             const crate = Math.random() < 0.45 ? { id: Date.now(), x: Math.floor(260 + Math.random() * 680), kind: Math.random() < 0.5 ? 'heal' : 'energy' } : null;
-            applyTurnTransition(next, Math.floor(Math.random() * 11) - 5, crate);
+            applyTurnTransition(next, getNextLocalWind(), crate);
         }
     }, 1000);
 }
@@ -3456,10 +3998,21 @@ window.addEventListener('keyup', (e) => {
     if (e.code === 'Space') endCharge();
 });
 
-function updateGhostMarker(shooterId) {
+// Sıra kimdeyse sadece kendi önceki hız hayaletini gösterir; rakibin hızını gizler
+function syncMyGhostMarker() {
     const ghostFill = document.getElementById('ghost-power-fill');
     const badge = document.getElementById('prev-power-badge');
-    const prevVal = lastShotPower[shooterId];
+
+    let ownerToShow = null;
+    if (gameMode === 'online') {
+        if (turn === onlineRole) ownerToShow = onlineRole;
+    } else if (gameMode === 'bot' || gameMode === 'campaign') {
+        if (turn === 'p1') ownerToShow = 'p1';
+    } else if (gameMode === 'local2p') {
+        if (turn === 'p1' || turn === 'p2') ownerToShow = turn;
+    }
+
+    const prevVal = ownerToShow ? lastShotPower[ownerToShow] : null;
     if (prevVal === null || prevVal === undefined) {
         ghostFill.style.display = 'none';
         badge.style.display = 'none';
@@ -3481,7 +4034,7 @@ function launchShot(shooterId, shotPower, ammo = 'normal', isPlane = false, hasP
     lastShooter = shooterId;
     lastShotPower[shooterId] = Math.round(shotPower);
     lastShotAngle[shooterId] = shooter.angle;
-    updateGhostMarker(shooterId);
+    syncMyGhostMarker();
     updateRageAndPowerUI();
     syncUI();
 
@@ -3498,8 +4051,12 @@ function launchShot(shooterId, shotPower, ammo = 'normal', isPlane = false, hasP
     else if (ammo === 'ice') playSfx('fire_ice');
     else playSfx('fire_normal');
 
+    const dmgMult = (gameMode === 'campaign' && shooterId === 'p2' && activeStageConfig)
+        ? activeStageConfig.damageMult
+        : 1.0;
+
     lastFlightSoundTime = performance.now();
-    projectiles.push(new Shell(muzzle.x, muzzle.y, muzzle.angle, shotPower, ammo, shooterId, isPlane, boost));
+    projectiles.push(new Shell(muzzle.x, muzzle.y, muzzle.angle, shotPower, ammo, shooterId, isPlane, boost, dmgMult));
 }
 
 function formatWindLabel(val) {
@@ -3518,20 +4075,31 @@ function updateWindUI() {
 }
 
 function runAI() {
-    if (gameOver || gameMode !== 'bot') return;
+    if (gameOver || (gameMode !== 'bot' && gameMode !== 'campaign')) return;
     setTimeout(() => {
         if (gameOver || turn !== 'p2') return;
         const dx = p1.x - p2.x;
         p2.facing = dx > 0 ? 1 : -1;
-        p2.angle = 48 + (Math.random() * 12 - 6);
+
+        const spread = (gameMode === 'campaign' && activeStageConfig) ? activeStageConfig.accuracySpread : 6;
+        const angleJitter = (Math.random() * 2 - 1) * Math.min(8, spread * 0.7);
+        p2.angle = Math.round(Math.max(25, Math.min(72, 48 + angleJitter)));
+
         const dist = Math.abs(dx);
-        const basePower = Math.sqrt((dist * GRAVITY) / Math.sin((96 * Math.PI) / 180)) / POWER_TO_SPEED;
-        const windComp = -wind * p2.facing * 1.6;
-        const finalPower = Math.round(Math.min(100, Math.max(20, basePower + windComp + (Math.random() * 10 - 5))));
+        const sin2Theta = Math.sin((p2.angle * 2 * Math.PI) / 180);
+        const basePower = Math.sqrt((dist * GRAVITY) / Math.max(0.35, sin2Theta)) / POWER_TO_SPEED;
+        const windComp = -wind * p2.facing * 1.65;
+        const powerJitter = (Math.random() * 2 - 1) * spread;
+        const finalPower = Math.round(Math.min(100, Math.max(20, basePower + windComp + powerJitter)));
+
+        let aiAmmo = 'normal';
+        if (gameMode === 'campaign' && activeStageConfig && activeStageConfig.preferredAmmo !== 'normal' && Math.random() < 0.35) {
+            aiAmmo = activeStageConfig.preferredAmmo;
+        }
 
         let botBoost = false;
         if (rage.p2 >= 50) { rage.p2 = 0; botBoost = true; }
-        launchShot('p2', finalPower, 'normal', false, botBoost);
+        launchShot('p2', finalPower, aiAmmo, false, botBoost);
     }, 850);
 }
 
@@ -3542,7 +4110,7 @@ function onProjectilesFinished() {
     } else {
         const next = lastShooter === 'p1' ? 'p2' : 'p1';
         const crate = Math.random() < 0.45 ? { id: Date.now(), x: Math.floor(260 + Math.random() * 680), kind: Math.random() < 0.5 ? 'heal' : 'energy' } : null;
-        applyTurnTransition(next, Math.floor(Math.random() * 11) - 5, crate);
+        applyTurnTransition(next, getNextLocalWind(), crate);
     }
 }
 
@@ -3586,7 +4154,7 @@ function applyTurnTransition(nextPlayer, newWind, crateData, serverState = null,
     turn = nextPlayer;
     unit.fuel = 100;
     playSfx('turn_start');
-    updateGhostMarker(nextPlayer);
+    syncMyGhostMarker();
     updateTurnBanner();
     refreshActionButtonsUI();
 
@@ -3597,15 +4165,15 @@ function applyTurnTransition(nextPlayer, newWind, crateData, serverState = null,
         return;
     }
 
-    if (gameMode === 'bot' && nextPlayer === 'p2') runAI();
+    if ((gameMode === 'bot' || gameMode === 'campaign') && nextPlayer === 'p2') runAI();
     startLocalTimerIfNeeded();
     syncUI();
 }
 
 function syncUI() {
     if (!p1 || !p2) return;
-    updateHpBarVisual('p1', p1.hp);
-    updateHpBarVisual('p2', p2.hp);
+    updateHpBarVisual('p1', p1.hp, p1.maxHp || 100);
+    updateHpBarVisual('p2', p2.hp, p2.maxHp || 100);
 
     const viewUnit = gameMode === 'online' ? (onlineRole === 'p1' ? p1 : p2) : (turn === 'p2' && gameMode === 'local2p' ? p2 : p1);
     updateFuelUI(viewUnit.fuel);
@@ -3657,12 +4225,33 @@ function syncUI() {
         const sub = document.getElementById('modal-sub');
         const rematchBtn = document.getElementById('rematch-btn');
         rematchBtn.disabled = false;
-        rematchBtn.innerText = '🔄 Rövanş Oyna';
 
-        title.innerText = `${winnerUnit.name.toUpperCase()} KAZANDI!`;
-        sub.innerText = localWon
-            ? 'Zaferin liderlik tablosuna işleniyor...'
-            : 'Rövanşla geri dön ve skoru eşitle!';
+        if (gameMode === 'campaign') {
+            if (localWon) {
+                if (currentCampaignStage > maxClearedStage) {
+                    maxClearedStage = currentCampaignStage;
+                    localStorage.setItem(MAX_STAGE_KEY, String(maxClearedStage));
+                    syncCampaignStageProgress(maxClearedStage);
+                }
+                title.innerText = `BÖLÜM ${currentCampaignStage}/50 GEÇİLDİ!`;
+                sub.innerText = currentCampaignStage < 50
+                    ? `${p2.name} alt edildi! Sıradaki bölüm kilidi açıldı.`
+                    : 'Tebrikler! 50 bölümün tamamını fethetmeyi başardın!';
+                rematchBtn.innerText = currentCampaignStage < 50
+                    ? `➡️ Bölüm ${currentCampaignStage + 1}'e Geç`
+                    : '🏆 50. Bölümü Tekrar Oyna';
+            } else {
+                title.innerText = `BÖLÜM ${currentCampaignStage} KAYBEDİLDİ`;
+                sub.innerText = `${p2.name} bu turda üstün geldi. Tekrar dene!`;
+                rematchBtn.innerText = `🔄 Bölüm ${currentCampaignStage} Tekrar Dene`;
+            }
+        } else {
+            rematchBtn.innerText = '🔄 Rövanş Oyna';
+            title.innerText = `${winnerUnit.name.toUpperCase()} KAZANDI!`;
+            sub.innerText = localWon
+                ? (gameMode === 'online' ? 'Zaferin liderlik tablosuna işleniyor...' : 'Harika atış! Zafer senin.')
+                : 'Rövanşla geri dön ve skoru eşitle!';
+        }
 
         setTimeout(() => {
             modal.style.display = 'flex';
@@ -3672,20 +4261,40 @@ function syncUI() {
 
 let lastSentMoveTime = 0;
 
-function loop() {
-    ctx.save();
-    if (shakeTime > 0) {
-        ctx.translate((Math.random() - 0.5) * shakeIntensity, (Math.random() - 0.5) * shakeIntensity);
-        shakeTime--;
-    }
-
-    const theme = THEMES[currentThemeKey] || THEMES.cyber;
+function drawModernArenaBackground(theme) {
     const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
     skyGrad.addColorStop(0, theme.skyTop);
+    skyGrad.addColorStop(0.55, theme.skyMid);
     skyGrad.addColorStop(1, theme.skyBot);
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, W, H);
 
+    // Atmosferik ışık halesi
+    const glowGrad = ctx.createRadialGradient(W * 0.5, H * 0.25, 20, W * 0.5, H * 0.25, 420);
+    glowGrad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+    glowGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = glowGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Uzak siluet dağ/kule katmanı
+    ctx.fillStyle = theme.ridgeFar;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x < W; x += 4) ctx.lineTo(x, ridgeFar[x] || 280);
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Yakın siluet katmanı
+    ctx.fillStyle = theme.ridgeNear;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x < W; x += 4) ctx.lineTo(x, ridgeNear[x] || 350);
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Atmosfer parçacıkları
     ctx.fillStyle = theme.particle;
     ambientParticles.forEach(ap => {
         ap.x += wind * 0.45;
@@ -3697,6 +4306,69 @@ function loop() {
         ctx.arc(ap.x, ap.y, ap.r, 0, Math.PI * 2);
         ctx.fill();
     });
+}
+
+function drawModernTerrain(theme) {
+    const groundGrad = ctx.createLinearGradient(0, 340, 0, H);
+    groundGrad.addColorStop(0, theme.groundTop);
+    groundGrad.addColorStop(0.45, theme.groundMid);
+    groundGrad.addColorStop(1, theme.groundBot);
+    ctx.fillStyle = groundGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x < W; x++) ctx.lineTo(x, terrain[x]);
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Zemin içi derinlik çizgileri (jeolojik katman)
+    ctx.save();
+    ctx.strokeStyle = theme.strata;
+    ctx.lineWidth = 2;
+    [34, 72, 118].forEach(offset => {
+        ctx.beginPath();
+        for (let x = 0; x < W; x += 6) {
+            const y = Math.min(H, terrain[x] + offset);
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+    });
+    ctx.restore();
+
+    // Koyu alt gölge çizgisi + parlak üst kabuk (maksimum kenar netliği)
+    ctx.strokeStyle = 'rgba(2, 6, 23, 0.75)';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    for (let x = 0; x < W; x++) {
+        if (x === 0) ctx.moveTo(x, terrain[x] + 3);
+        else ctx.lineTo(x, terrain[x] + 3);
+    }
+    ctx.stroke();
+
+    ctx.save();
+    ctx.shadowColor = theme.crustGlow;
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = theme.crust;
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    for (let x = 0; x < W; x++) {
+        if (x === 0) ctx.moveTo(x, terrain[x]);
+        else ctx.lineTo(x, terrain[x]);
+    }
+    ctx.stroke();
+    ctx.restore();
+}
+
+function loop() {
+    ctx.save();
+    if (shakeTime > 0) {
+        ctx.translate((Math.random() - 0.5) * shakeIntensity, (Math.random() - 0.5) * shakeIntensity);
+        shakeTime--;
+    }
+
+    const theme = THEMES[currentThemeKey] || THEMES.cyber;
+    drawModernArenaBackground(theme);
 
     if (!p1 || !p2) {
         ctx.restore();
@@ -3752,34 +4424,17 @@ function loop() {
         }
 
         if (isCharging) {
-            power = Math.min(100, power + 1.35);
+            // Daha yavaş ve kontrollü güç dolum hızı (Power aktifken bile değişmez)
+            power = Math.min(100, power + 0.72);
             document.getElementById('power-fill').style.width = power + '%';
-            if (now - lastChargeSoundTime > 75) {
+            if (now - lastChargeSoundTime > 95) {
                 lastChargeSoundTime = now;
                 playSfx('charge_tick', power / 100);
             }
         }
     }
 
-    const groundGrad = ctx.createLinearGradient(0, 350, 0, H);
-    groundGrad.addColorStop(0, theme.groundTop);
-    groundGrad.addColorStop(1, theme.groundBot);
-    ctx.fillStyle = groundGrad;
-    ctx.beginPath();
-    ctx.moveTo(0, H);
-    for (let x = 0; x < W; x++) ctx.lineTo(x, terrain[x]);
-    ctx.lineTo(W, H);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = theme.crust;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    for (let x = 0; x < W; x++) {
-        if (x === 0) ctx.moveTo(x, terrain[x]);
-        else ctx.lineTo(x, terrain[x]);
-    }
-    ctx.stroke();
+    drawModernTerrain(theme);
 
     for (let i = crates.length - 1; i >= 0; i--) {
         const c = crates[i];
@@ -3788,20 +4443,20 @@ function loop() {
 
         ctx.fillStyle = c.kind === 'heal' ? '#10b981' : '#f59e0b';
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.roundRect(c.x - 11, c.y - 11, 22, 22, 5);
+        ctx.roundRect(c.x - 12, c.y - 12, 24, 24, 6);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = '#fff';
-        ctx.font = '900 12px Inter, sans-serif';
+        ctx.font = '900 13px Inter, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(c.kind === 'heal' ? '+' : '⚡', c.x, c.y + 4);
+        ctx.fillText(c.kind === 'heal' ? '+' : '⚡', c.x, c.y + 4.5);
 
         [p1, p2].forEach(u => {
             if (Math.hypot(u.x - c.x, (u.y - 18) - c.y) < 30) {
-                if (c.kind === 'heal') { u.hp = Math.min(100, u.hp + 25); addFloatingText(u.x, u.y - 60, '+25 CAN', '#34d399'); }
+                if (c.kind === 'heal') { u.hp = Math.min(u.maxHp || 100, u.hp + 25); addFloatingText(u.x, u.y - 60, '+25 CAN', '#34d399'); }
                 else { u.fuel = 100; addFloatingText(u.x, u.y - 60, 'ENERJİ DOLDU', '#fbbf24'); }
                 playSfx('heal_use');
                 sendNet({ type: 'crate_collected', crateId: c.id, player: u.id, kind: c.kind });
