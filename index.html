@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#090d16">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link id="dynamic-manifest" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22STICK%20BLAST%22%2C%22short_name%22%3A%22STICK%20BLAST%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23090d16%22%2C%22theme_color%22%3A%22%23090d16%22%7D">
     <title>STICK BLAST</title>
     <style>
         :root {
@@ -643,6 +647,110 @@
             padding: 20px;
         }
 
+        /* SAYDAM OYUN SONU PENCERESİ */
+        .gameover-transparent-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(6, 10, 19, 0.42);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            z-index: 105;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .gameover-glass-card {
+            background: rgba(15, 23, 42, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 22px;
+            padding: 20px 18px;
+            width: 100%;
+            max-width: 370px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            text-align: center;
+            box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .stat-box {
+            background: rgba(2, 6, 23, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 8px 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .stat-label {
+            font-size: 9px;
+            font-weight: 800;
+            color: #94a3b8;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-size: 14px;
+            font-weight: 900;
+            color: #f8fafc;
+        }
+
+        .share-row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .share-btn {
+            padding: 11px 10px;
+            font-size: 12px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #f43f5e, #e11d48);
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(244, 63, 94, 0.35);
+        }
+
+        .challenge-btn {
+            padding: 11px 10px;
+            font-size: 12px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+        }
+
+        .rematch-btn {
+            padding: 12px 14px;
+            font-size: 13px;
+            font-weight: 900;
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+        }
+
+        .share-feedback {
+            font-size: 11px;
+            font-weight: 700;
+            color: #fde68a;
+            min-height: 15px;
+        }
+
         .modal-card {
             background: #0f172a;
             border: 1px solid var(--panel-border);
@@ -841,7 +949,7 @@
         <div class="quick-card">
             <button class="close-x-btn" onclick="playSfx('ui_back'); toggleQuickMenu(false)">✕</button>
             <h2 style="margin:0; font-size:17px; font-weight:900; color:#38bdf8;">OYUN MENÜSÜ</h2>
-            <p style="margin:0; font-size:12px; color:#cbd5e1;">Oyun arka planda duraklatılmadan devam eder.</p>
+            <p style="margin:0; font-size:12px; color:#cbd5e1;">Online maç arka planda aktif kalır.</p>
             <button class="primary-btn" onclick="playSfx('ui_primary'); toggleQuickMenu(false)">▶ Oyuna Devam Et</button>
             <button class="secondary-btn" onclick="playSfx('ui_back'); exitToMainMenu()">🏠 Ana Menüye Dön</button>
         </div>
@@ -867,12 +975,36 @@
         </div>
     </div>
 
-    <!-- OYUN SONU -->
-    <div class="overlay-modal" id="gameover-modal">
-        <div class="modal-card">
-            <h1 id="modal-title">ZAFER</h1>
-            <p id="modal-sub" style="margin:0; color:#94a3b8; font-size:13px;"></p>
-            <button class="primary-btn" onclick="playSfx('ui_primary'); exitToMainMenu()">ANA MENÜYE DÖN</button>
+    <!-- SAYDAM OYUN SONU PENCERESİ -->
+    <div class="gameover-transparent-modal" id="gameover-modal">
+        <div class="gameover-glass-card">
+            <h1 id="modal-title" style="margin:0; font-size:22px; font-weight:900; background:linear-gradient(90deg,#fbbf24,#fb7185); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">ZAFER!</h1>
+            <p id="modal-sub" style="margin:0; color:#e2e8f0; font-size:12px; font-weight:600;"></p>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <span class="stat-label">Kalan Can</span>
+                    <span class="stat-value" style="color:#34d399;" id="stat-hp">100</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Kritik Vuruş</span>
+                    <span class="stat-value" style="color:#fb7185;" id="stat-crit">0</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Galibiyet Serisi</span>
+                    <span class="stat-value" style="color:#fbbf24;" id="stat-streak">🔥 1</span>
+                </div>
+            </div>
+
+            <div class="share-row-2">
+                <button class="share-btn" onclick="shareVictoryCard()">📣 Sosyal Medyada Paylaş</button>
+                <button class="challenge-btn" onclick="copyChallengeLink()">⚔️ Meydan Oku</button>
+            </div>
+
+            <div class="share-feedback" id="share-feedback"></div>
+
+            <button class="rematch-btn" id="rematch-btn" onclick="requestRematch()">🔄 Rövanş Oyna</button>
+            <button class="secondary-btn" onclick="playSfx('ui_back'); exitToMainMenu()">🏠 Ana Menüye Dön</button>
         </div>
     </div>
 </div>
@@ -880,6 +1012,18 @@
 <script>
 let deferredPrompt = null;
 const PWA_STORAGE_KEY = 'stick_blast_pwa_installed_v1';
+const STREAK_STORAGE_KEY = 'stick_blast_win_streak_v1';
+
+let winStreak = Number(localStorage.getItem(STREAK_STORAGE_KEY) || '0');
+let lastMatchSummary = {
+    winnerName: '',
+    winnerId: 'p1',
+    remainingHp: 0,
+    critCount: 0,
+    streak: 0
+};
+let critCounterByPlayer = { p1: 0, p2: 0 };
+let rematchRequestedByMe = false;
 
 function isStandaloneMode() {
     return window.matchMedia('(display-mode: standalone)').matches ||
@@ -890,11 +1034,22 @@ function isStandaloneMode() {
 function syncInstallButtonVisibility() {
     const btn = document.getElementById('pwa-install-btn');
     if (!btn) return;
-    if (isStandaloneMode()) {
-        btn.style.display = 'none';
-    } else {
-        btn.style.display = 'flex';
-    }
+    btn.style.display = isStandaloneMode() ? 'none' : 'flex';
+}
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    const swCode = `
+        self.addEventListener('install', () => self.skipWaiting());
+        self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+        self.addEventListener('fetch', (e) => {
+            e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+        });
+    `;
+    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+    const swUrl = URL.createObjectURL(swBlob);
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+    });
 }
 
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -909,20 +1064,25 @@ window.addEventListener('appinstalled', () => {
     syncInstallButtonVisibility();
 });
 
-function triggerInstallPrompt() {
+async function triggerInstallPrompt() {
     playSfx('ui_invite');
     if (deferredPrompt) {
         deferredPrompt.prompt();
-        deferredPrompt.userChoice.then((choiceResult) => {
-            if (choiceResult.outcome === 'accepted') {
-                localStorage.setItem(PWA_STORAGE_KEY, 'true');
-            }
-            deferredPrompt = null;
-            syncInstallButtonVisibility();
-        });
-    } else {
-        alert('Tarayıcı menüsünden "Ana ekrana ekle" veya "Uygulamayı yükle" seçeneğini kullanabilirsin.');
+        const choice = await deferredPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+            localStorage.setItem(PWA_STORAGE_KEY, 'true');
+        }
+        deferredPrompt = null;
+        syncInstallButtonVisibility();
+        return;
     }
+
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    alert(
+        isIOS
+            ? 'Safari\'de alttaki Paylaş (↑) simgesine basıp "Ana Ekrana Ekle" seçeneğine tıkla.'
+            : 'Tarayıcının sağ üstündeki (⋮) menüden "Ana ekrana ekle" veya "Uygulamayı yükle"ye bas.'
+    );
 }
 
 function toggleQuickMenu(show) {
@@ -936,6 +1096,193 @@ function exitToMainMenu() {
     openMenu();
 }
 
+function buildChallengeUrl() {
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const challenger = encodeURIComponent(lastMatchSummary.winnerName || getNickname());
+    const streakParam = encodeURIComponent(String(lastMatchSummary.streak || 1));
+    return `${base}?challenge=${challenger}&streak=${streakParam}`;
+}
+
+function buildShareCaption() {
+    const name = lastMatchSummary.winnerName || 'Ben';
+    const hp = lastMatchSummary.remainingHp;
+    const crits = lastMatchSummary.critCount;
+    const streak = lastMatchSummary.streak;
+    const link = buildChallengeUrl();
+    return `${name} STICK BLAST'ta ${hp} canla ve ${crits} kritik vuruşla maçı aldı! (Seri: ${streak}) Kazandım, gel sen de oyna ve beni yenmeye çalış! 🔥🎯 ${link}`;
+}
+
+async function createShareCardBlob() {
+    const cardCanvas = document.createElement('canvas');
+    cardCanvas.width = 1200;
+    cardCanvas.height = 680;
+    const cctx = cardCanvas.getContext('2d');
+
+    cctx.drawImage(canvas, 0, 0, 1200, 680);
+    cctx.fillStyle = 'rgba(6, 10, 19, 0.56)';
+    cctx.fillRect(0, 0, 1200, 680);
+
+    cctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    cctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+    cctx.lineWidth = 3;
+    cctx.beginPath();
+    cctx.roundRect(140, 115, 920, 440, 28);
+    cctx.fill();
+    cctx.stroke();
+
+    cctx.textAlign = 'center';
+    cctx.font = '900 22px Inter, sans-serif';
+    cctx.fillStyle = '#fbbf24';
+    cctx.fillText('STICK BLAST • MEYDAN OKUMA KARTI', 600, 168);
+
+    cctx.font = '900 52px Inter, sans-serif';
+    cctx.fillStyle = '#ffffff';
+    cctx.fillText(`${lastMatchSummary.winnerName} KAZANDI!`, 600, 235);
+
+    cctx.font = '700 24px Inter, sans-serif';
+    cctx.fillStyle = '#e2e8f0';
+    cctx.fillText('Rüzgarı okudum, açıyı vurdum, zaferi aldım. Sıra sende!', 600, 282);
+
+    const boxes = [
+        { label: 'KALAN CAN', val: `${lastMatchSummary.remainingHp} HP`, color: '#34d399' },
+        { label: 'KRİTİK VURUŞ', val: `${lastMatchSummary.critCount}`, color: '#fb7185' },
+        { label: 'SERİ', val: `🔥 ${lastMatchSummary.streak}`, color: '#fbbf24' }
+    ];
+    boxes.forEach((b, idx) => {
+        const bx = 215 + idx * 270;
+        const by = 320;
+        cctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+        cctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        cctx.lineWidth = 2;
+        cctx.beginPath();
+        cctx.roundRect(bx, by, 230, 115, 16);
+        cctx.fill();
+        cctx.stroke();
+
+        cctx.font = '800 15px Inter, sans-serif';
+        cctx.fillStyle = '#94a3b8';
+        cctx.fillText(b.label, bx + 115, by + 36);
+
+        cctx.font = '900 32px Inter, sans-serif';
+        cctx.fillStyle = b.color;
+        cctx.fillText(b.val, bx + 115, by + 84);
+    });
+
+    cctx.font = '800 20px Inter, sans-serif';
+    cctx.fillStyle = '#38bdf8';
+    cctx.fillText('Gel sen de oyna: ' + buildChallengeUrl(), 600, 505);
+
+    return new Promise((resolve) => {
+        cardCanvas.toBlob((blob) => resolve(blob), 'image/png');
+    });
+}
+
+async function shareVictoryCard() {
+    playSfx('ui_invite');
+    const feedback = document.getElementById('share-feedback');
+    const text = buildShareCaption();
+    const url = buildChallengeUrl();
+
+    try {
+        const blob = await createShareCardBlob();
+        const file = blob ? new File([blob], 'stick-blast-zafer.png', { type: 'image/png' }) : null;
+
+        if (navigator.share && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+                title: 'STICK BLAST Zaferi!',
+                text,
+                url,
+                files: [file]
+            });
+            feedback.innerText = 'Paylaşım penceresi açıldı!';
+            return;
+        }
+
+        if (navigator.share) {
+            await navigator.share({
+                title: 'STICK BLAST Zaferi!',
+                text,
+                url
+            });
+            feedback.innerText = 'Paylaşım bağlantısı gönderildi!';
+            return;
+        }
+
+        if (blob) {
+            const dlUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = dlUrl;
+            a.download = 'stick-blast-zafer.png';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+        }
+        if (navigator.clipboard) {
+            await navigator.clipboard.writeText(text);
+        }
+        feedback.innerText = 'Görsel indirildi ve paylaşım metni kopyalandı!';
+    } catch {
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).catch(() => {});
+        }
+        feedback.innerText = 'Paylaşım metni ve link panoya kopyalandı!';
+    }
+}
+
+async function copyChallengeLink() {
+    playSfx('ui_invite');
+    const feedback = document.getElementById('share-feedback');
+    const challengeMsg = `${lastMatchSummary.winnerName} seni STICK BLAST düellosuna davet ediyor! Serisi: ${lastMatchSummary.streak} 🔥 ${buildChallengeUrl()}`;
+    try {
+        if (navigator.clipboard) {
+            await navigator.clipboard.writeText(challengeMsg);
+        }
+        feedback.innerText = 'Meydan okuma linki kopyalandı! Arkadaşına yapıştır.';
+    } catch {
+        feedback.innerText = buildChallengeUrl();
+    }
+}
+
+function requestRematch() {
+    playSfx('ui_primary');
+    const feedback = document.getElementById('share-feedback');
+    const rematchBtn = document.getElementById('rematch-btn');
+
+    if (gameMode === 'online') {
+        rematchRequestedByMe = true;
+        rematchBtn.disabled = true;
+        rematchBtn.innerText = '⏳ Rövanş Onayı Bekleniyor...';
+        feedback.innerText = 'Rakibe rövanş isteği gönderildi.';
+        sendNet({ type: 'rematch_request' });
+        return;
+    }
+
+    startNewMatchWithFreshWorld();
+}
+
+function startNewMatchWithFreshWorld() {
+    rematchRequestedByMe = false;
+    const rematchBtn = document.getElementById('rematch-btn');
+    if (rematchBtn) {
+        rematchBtn.disabled = false;
+        rematchBtn.innerText = '🔄 Rövanş Oyna';
+    }
+    document.getElementById('share-feedback').innerText = '';
+    document.getElementById('gameover-modal').style.display = 'none';
+
+    const themes = ['cyber', 'desert', 'glacier'];
+    const nextTheme = themes[Math.floor(Math.random() * themes.length)];
+    const n1 = p1 ? p1.name : getNickname();
+    const n2 = p2 ? p2.name : (gameMode === 'bot' ? 'BOT-X' : 'Oyuncu 2');
+    setupMatch(
+        nextTheme,
+        Math.random() * Math.PI * 2,
+        Math.random() * Math.PI * 2,
+        Math.floor(Math.random() * 11) - 5,
+        n1,
+        n2
+    );
+}
+
 (function buildRulerTicks() {
     const ticksEl = document.getElementById('ruler-ticks');
     for (let i = 0; i <= 20; i++) {
@@ -945,7 +1292,10 @@ function exitToMainMenu() {
     }
 })();
 
-const WS_URL = `ws://${window.location.hostname || 'localhost'}:3000`;
+const WS_PROTOCOL = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+const WS_URL = window.location.port
+    ? `${WS_PROTOCOL}//${window.location.hostname || 'localhost'}:${window.location.port}`
+    : `${WS_PROTOCOL}//${window.location.hostname || 'localhost'}`;
 
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
@@ -986,6 +1336,8 @@ let powerArmed = { p1: false, p2: false };
 
 const urlParams = new URLSearchParams(window.location.search);
 const invitedRoomCode = urlParams.get('room');
+const challengedByParam = urlParams.get('challenge');
+const challengedStreakParam = urlParams.get('streak');
 
 window.addEventListener('DOMContentLoaded', () => {
     syncInstallButtonVisibility();
@@ -998,7 +1350,11 @@ window.addEventListener('DOMContentLoaded', () => {
             <button class="invite-btn" onclick="playSfx('ui_invite'); joinInvitedRoom('${invitedRoomCode}')">⚔️ Davet Odasına Katıl (${invitedRoomCode})</button>
             <button class="secondary-btn" onclick="playSfx('ui_back'); clearInviteParam()">Normal Menüye Dön</button>
         `;
+    } else if (challengedByParam) {
+        const stText = challengedStreakParam ? ` (${challengedStreakParam} Seri 🔥)` : '';
+        document.getElementById('status-msg').innerText = `${challengedByParam}${stText} sana meydan okudu! Kabul etmeye hazır mısın?`;
     }
+
     drawAngleDial(45, 1, null);
     updateFuelUI(100);
     updateRageAndPowerUI();
@@ -1148,6 +1504,27 @@ function playSfx(kind, ratioParam = 0) {
     gain.connect(audioCtx.destination);
 
     switch (kind) {
+        case 'turn_start': {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+            osc.start(now); osc.stop(now + 0.09);
+
+            const osc2 = audioCtx.createOscillator();
+            const gain2 = audioCtx.createGain();
+            osc2.connect(gain2);
+            gain2.connect(audioCtx.destination);
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(780, now + 0.075);
+            osc2.frequency.exponentialRampToValueAtTime(1040, now + 0.17);
+            gain2.gain.setValueAtTime(0.15, now + 0.075);
+            gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc2.start(now + 0.075); osc2.stop(now + 0.18);
+            break;
+        }
+
         case 'walk_step': {
             osc.type = 'triangle';
             const pitch = 135 + Math.random() * 25;
@@ -1160,13 +1537,15 @@ function playSfx(kind, ratioParam = 0) {
         }
 
         case 'flight_whistle': {
-            const r = Math.max(0.1, Math.min(1.5, ratioParam));
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(420 + r * 260, now);
-            osc.frequency.exponentialRampToValueAtTime(290 + r * 140, now + 0.075);
-            gain.gain.setValueAtTime(0.055, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-            osc.start(now); osc.stop(now + 0.08);
+            const r = Math.max(0.1, Math.min(1.4, ratioParam));
+            osc.type = 'triangle';
+            const base = 330 + r * 170;
+            osc.frequency.setValueAtTime(base, now);
+            osc.frequency.exponentialRampToValueAtTime(base * 1.18, now + 0.045);
+            osc.frequency.exponentialRampToValueAtTime(base * 0.86, now + 0.095);
+            gain.gain.setValueAtTime(0.07, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+            osc.start(now); osc.stop(now + 0.1);
             break;
         }
 
@@ -1667,7 +2046,7 @@ class Shell {
         this.y += this.vy;
 
         const now = performance.now();
-        if (now - lastFlightSoundTime > 85) {
+        if (now - lastFlightSoundTime > 95) {
             lastFlightSoundTime = now;
             const spd = Math.hypot(this.vx, this.vy);
             playSfx('flight_whistle', spd / 22);
@@ -1803,6 +2182,9 @@ function detonate(shell) {
                     unit.hp = Math.max(0, unit.hp - dmg);
                     addRage(unit.id, Math.max(12, Math.round(dmg * 0.9)));
                     const isCrit = hasPowerBoost || dmg >= 28;
+                    if (isCrit && ownerId) {
+                        critCounterByPlayer[ownerId] = (critCounterByPlayer[ownerId] || 0) + 1;
+                    }
                     addDamageBubble(unit.x, unit.y - 68, dmg, isCrit);
                     syncUI();
                 }
@@ -1829,6 +2211,7 @@ function openMenu() {
     if (socket) { socket.close(); socket = null; }
     clearInterval(localTimerInterval);
     gameOver = true;
+    rematchRequestedByMe = false;
     document.getElementById('timer-display').classList.remove('urgent');
     document.getElementById('gameover-modal').style.display = 'none';
     document.getElementById('menu-modal').style.display = 'flex';
@@ -1842,7 +2225,9 @@ function startOffline(mode) {
     const myName = getNickname();
     const oppName = mode === 'bot' ? 'BOT-X' : 'Oyuncu 2';
     document.getElementById('menu-modal').style.display = 'none';
-    setupMatch('cyber', Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, Math.floor(Math.random() * 11) - 5, myName, oppName);
+    const themes = ['cyber', 'desert', 'glacier'];
+    const theme = themes[Math.floor(Math.random() * themes.length)];
+    setupMatch(theme, Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, Math.floor(Math.random() * 11) - 5, myName, oppName);
 }
 
 function startQuickMatch() {
@@ -1891,7 +2276,7 @@ function connectSocket(onOpenCallback) {
     if (socket) socket.close();
     document.getElementById('main-buttons').style.display = 'none';
     document.getElementById('cancel-wait-btn').style.display = 'block';
-    document.getElementById('status-msg').innerText = 'Sunucuya bağlanılıyor...';
+    document.getElementById('status-msg').innerText = 'Online sunucuya bağlanılıyor...';
 
     socket = new WebSocket(WS_URL);
     socket.onopen = () => {
@@ -1899,14 +2284,14 @@ function connectSocket(onOpenCallback) {
         onOpenCallback(socket);
     };
     socket.onerror = () => {
-        document.getElementById('status-msg').innerText = 'Sunucuya ulaşılamadı. Bota karşı oynayabilirsin.';
+        document.getElementById('status-msg').innerText = 'Online sunucuya ulaşılamadı. Bota karşı veya 2 Kişi oynayabilirsin.';
         document.getElementById('main-buttons').style.display = 'flex';
         document.getElementById('cancel-wait-btn').style.display = 'none';
     };
     socket.onmessage = (e) => {
         const msg = JSON.parse(e.data);
         if (msg.type === 'searching') {
-            document.getElementById('status-msg').innerText = 'Rakip aranıyor... Sitedeki başka bir oyuncu bekleniyor.';
+            document.getElementById('status-msg').innerText = 'Rakip aranıyor... Online oyuncu bekleniyor.';
         } else if (msg.type === 'waiting_room') {
             onlineRole = msg.role;
         } else if (msg.type === 'error') {
@@ -1971,7 +2356,7 @@ function connectSocket(onOpenCallback) {
                 powerArmed[msg.shooter] = true;
                 rage[msg.shooter] = 0;
             }
-            launchShot(msg.shooter, msg.shotPower, msg.ammo, msg.isPlane);
+            launchShot(msg.shooter, msg.shotPower, msg.ammo, msg.isPlane, !!msg.powerBoost);
         } else if (msg.type === 'next_turn') {
             applyTurnTransition(msg.turn, msg.wind, msg.crate, msg.state, msg.combat);
         } else if (msg.type === 'crate_collected') {
@@ -1980,6 +2365,24 @@ function connectSocket(onOpenCallback) {
             if (msg.kind === 'heal') u.hp = Math.min(100, u.hp + 25);
             else u.fuel = 100;
             syncUI();
+        } else if (msg.type === 'rematch_request') {
+            const feedback = document.getElementById('share-feedback');
+            const btn = document.getElementById('rematch-btn');
+            if (rematchRequestedByMe) {
+                sendNet({ type: 'rematch_request' });
+            } else {
+                btn.disabled = false;
+                btn.innerText = '✅ Rövanşı Kabul Et';
+                feedback.innerText = 'Rakibin rövanş istiyor! Kabul etmek için bas.';
+            }
+        } else if (msg.type === 'rematch_start') {
+            rematchRequestedByMe = false;
+            const btn = document.getElementById('rematch-btn');
+            btn.disabled = false;
+            btn.innerText = '🔄 Rövanş Oyna';
+            document.getElementById('share-feedback').innerText = '';
+            document.getElementById('gameover-modal').style.display = 'none';
+            setupMatch(msg.theme, msg.seed1, msg.seed2, msg.wind, p1 ? p1.name : 'Oyuncu 1', p2 ? p2.name : 'Oyuncu 2');
         } else if (msg.type === 'opponent_left') {
             alert('Rakip oyundan ayrıldı!');
             openMenu();
@@ -2137,6 +2540,9 @@ function setupMatch(themeKey, seed1, seed2, initialWind, name1, name2) {
     document.getElementById('heal-p2').style.display = gameMode === 'local2p' ? 'inline-block' : 'none';
     document.getElementById('heal-p1').disabled = false;
     document.getElementById('heal-p2').disabled = false;
+    document.getElementById('gameover-modal').style.display = 'none';
+    document.getElementById('share-feedback').innerText = '';
+    rematchRequestedByMe = false;
     toggleQuickMenu(false);
 
     projectiles = [];
@@ -2145,6 +2551,7 @@ function setupMatch(themeKey, seed1, seed2, initialWind, name1, name2) {
     damageBubbles = [];
     powerBursts = [];
     crates = [];
+    critCounterByPlayer = { p1: 0, p2: 0 };
     lastShotPower = { p1: null, p2: null };
     lastShotAngle = { p1: null, p2: null };
 
@@ -2436,6 +2843,7 @@ function applyTurnTransition(nextPlayer, newWind, crateData, serverState = null,
 
     turn = nextPlayer;
     unit.fuel = 100;
+    playSfx('turn_start');
     updateGhostMarker(nextPlayer);
     updateTurnBanner();
     refreshActionButtonsUI();
@@ -2471,12 +2879,44 @@ function syncUI() {
         if (gameMode === 'online') sendNet({ type: 'match_end' });
 
         const p1Won = p1.hp > 0;
+        const winnerUnit = p1Won ? p1 : p2;
+        const localPlayerId = gameMode === 'online' ? onlineRole : 'p1';
+        const localWon = winnerUnit.id === localPlayerId;
+
+        if (localWon) {
+            winStreak += 1;
+        } else {
+            winStreak = 0;
+        }
+        localStorage.setItem(STREAK_STORAGE_KEY, String(winStreak));
+
+        const displayStreak = Math.max(1, winStreak);
+        const winnerCrits = critCounterByPlayer[winnerUnit.id] || 0;
+
+        lastMatchSummary = {
+            winnerName: winnerUnit.name,
+            winnerId: winnerUnit.id,
+            remainingHp: winnerUnit.hp,
+            critCount: winnerCrits,
+            streak: displayStreak
+        };
+
+        document.getElementById('stat-hp').innerText = `${winnerUnit.hp} HP`;
+        document.getElementById('stat-crit').innerText = `${winnerCrits}`;
+        document.getElementById('stat-streak').innerText = `🔥 ${displayStreak}`;
+
         const modal = document.getElementById('gameover-modal');
         const title = document.getElementById('modal-title');
         const sub = document.getElementById('modal-sub');
+        const rematchBtn = document.getElementById('rematch-btn');
+        rematchBtn.disabled = false;
+        rematchBtn.innerText = '🔄 Rövanş Oyna';
+
         modal.style.display = 'flex';
-        title.innerText = `${(p1Won ? p1.name : p2.name).toUpperCase()} KAZANDI!`;
-        sub.innerText = 'Mücadele tamamlandı.';
+        title.innerText = `${winnerUnit.name.toUpperCase()} KAZANDI!`;
+        sub.innerText = localWon
+            ? 'Zaferini paylaş veya arkadaşını hemen rövanşa çağır!'
+            : 'Rövanşla geri dön ve skoru eşitle!';
         playSfx('ui_primary');
     }
 }
