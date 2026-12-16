@@ -50,8 +50,44 @@ function createPlayerState(ws, role, name) {
         planeCooldown: 0,
         healedThisTurn: false,
         healUsedTotal: false,
-        stealthUsedTotal: false
+        stealthUsedTotal: false,
+        rematchReady: false
     };
+}
+
+function resetMatchForRematch(match) {
+    clearInterval(match.timer);
+    match.theme = THEMES[Math.floor(Math.random() * THEMES.length)];
+    match.seed1 = Number((Math.random() * Math.PI * 2).toFixed(4));
+    match.seed2 = Number((Math.random() * Math.PI * 2).toFixed(4));
+    match.wind = Math.floor(Math.random() * 11) - 5;
+    match.turn = 'p1';
+    match.timeLeft = 20;
+
+    ['p1', 'p2'].forEach((role) => {
+        const p = match.players[role];
+        p.hp = 100;
+        p.fuel = 100;
+        p.rage = 0;
+        p.powerArmed = false;
+        p.invisibleTurns = 0;
+        p.iceCooldown = 0;
+        p.planeCooldown = 0;
+        p.healedThisTurn = false;
+        p.healUsedTotal = false;
+        p.stealthUsedTotal = false;
+        p.rematchReady = false;
+    });
+
+    broadcastMatch(match, {
+        type: 'rematch_start',
+        theme: match.theme,
+        seed1: match.seed1,
+        seed2: match.seed2,
+        wind: match.wind
+    });
+
+    startTurnTimer(match);
 }
 
 function createMatch(roomId, p1Socket, p1Name, p2Socket, p2Name) {
@@ -350,9 +386,15 @@ wss.on('connection', (ws) => {
                 player: senderRole,
                 kind: msg.kind
             });
+        } else if (msg.type === 'rematch_request') {
+            sender.rematchReady = true;
+            if (opponent.rematchReady) {
+                resetMatchForRematch(match);
+            } else {
+                safeSend(opponent.ws, { type: 'rematch_request', from: senderRole });
+            }
         } else if (msg.type === 'match_end') {
             clearInterval(match.timer);
-            rooms.delete(match.id);
         }
     });
 
@@ -362,4 +404,4 @@ wss.on('connection', (ws) => {
 
 server.listen(PORT, () => {
     console.log(`STICK BLAST server running on http://localhost:${PORT}`);
-}); 
+});
