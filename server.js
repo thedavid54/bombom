@@ -2070,19 +2070,18 @@ function getInviteUrl() {
 async function copyInviteRoomLink() {
     playSfx('ui_invite');
     const url = getInviteUrl();
-    const msg = 'Oda Kodu: ' + activeInviteRoomCode + ' • Link: ' + url;
     try {
-        if (navigator.clipboard) await navigator.clipboard.writeText(msg);
-        document.getElementById('status-msg').innerText = 'Oda kodu (' + activeInviteRoomCode + ') ve link kopyalandı!';
+        if (navigator.clipboard) await navigator.clipboard.writeText(url);
+        document.getElementById('status-msg').innerText = 'Davet bağlantısı kopyalandı! (Oda Kodu: ' + activeInviteRoomCode + ')';
     } catch {
-        document.getElementById('status-msg').innerText = msg;
+        document.getElementById('status-msg').innerText = url;
     }
 }
 
 async function shareInviteRoom() {
     playSfx('ui_invite');
     const url = getInviteUrl();
-    const text = "STICK BLAST'ta kapışalım! Oda Kodu: " + activeInviteRoomCode + ' — Hemen katıl: ' + url;
+    const text = "STICK BLAST'ta kapışalım! Oda Kodu: " + activeInviteRoomCode + ' — Tek tıkla katıl: ' + url;
     if (navigator.share) {
         try {
             await navigator.share({ title: 'STICK BLAST Daveti', text, url });
@@ -2642,46 +2641,49 @@ const POWER_TO_SPEED = 0.27;
 
 const THEMES = {
     cyber: {
-        skyTop: '#060a14',
-        skyMid: '#0f1c3f',
-        skyBot: '#1d356b',
-        ridgeFar: '#0b1530',
-        ridgeNear: '#13244b',
-        groundTop: '#24344d',
-        groundMid: '#152033',
-        groundBot: '#090f1d',
+        skyTop: '#050814',
+        skyMid: '#0e1d42',
+        skyBot: '#1b3b78',
+        ridgeFar: '#0a1430',
+        ridgeNear: '#122552',
+        groundTop: '#243b5e',
+        groundMid: '#142238',
+        groundBot: '#080e1c',
         crust: '#38bdf8',
-        crustGlow: 'rgba(56, 189, 248, 0.7)',
-        strata: 'rgba(56, 189, 248, 0.14)',
-        particle: 'rgba(56, 189, 248, 0.55)'
+        crustGlow: 'rgba(56, 189, 248, 0.75)',
+        strata: 'rgba(56, 189, 248, 0.16)',
+        particle: 'rgba(125, 211, 252, 0.65)',
+        style: 'cyber'
     },
     desert: {
-        skyTop: '#160b14',
-        skyMid: '#3b1528',
-        skyBot: '#6b2737',
-        ridgeFar: '#27101d',
-        ridgeNear: '#471b2b',
-        groundTop: '#92400e',
-        groundMid: '#682c0b',
-        groundBot: '#381504',
+        skyTop: '#160914',
+        skyMid: '#46172b',
+        skyBot: '#8b2e3c',
+        ridgeFar: '#2c0f1d',
+        ridgeNear: '#4d1b2d',
+        groundTop: '#b45309',
+        groundMid: '#78350f',
+        groundBot: '#3b1506',
         crust: '#fbbf24',
-        crustGlow: 'rgba(251, 191, 36, 0.7)',
-        strata: 'rgba(251, 191, 36, 0.15)',
-        particle: 'rgba(251, 191, 36, 0.55)'
+        crustGlow: 'rgba(251, 191, 36, 0.75)',
+        strata: 'rgba(251, 191, 36, 0.18)',
+        particle: 'rgba(253, 224, 71, 0.6)',
+        style: 'desert'
     },
     glacier: {
-        skyTop: '#051422',
-        skyMid: '#0f3952',
-        skyBot: '#1c6382',
-        ridgeFar: '#0a273b',
-        ridgeNear: '#144461',
+        skyTop: '#041220',
+        skyMid: '#0c3552',
+        skyBot: '#176287',
+        ridgeFar: '#092438',
+        ridgeNear: '#114161',
         groundTop: '#e0f2fe',
         groundMid: '#38bdf8',
-        groundBot: '#0c4a6e',
+        groundBot: '#083358',
         crust: '#ffffff',
-        crustGlow: 'rgba(224, 242, 254, 0.85)',
-        strata: 'rgba(255, 255, 255, 0.22)',
-        particle: 'rgba(255, 255, 255, 0.72)'
+        crustGlow: 'rgba(224, 242, 254, 0.88)',
+        strata: 'rgba(255, 255, 255, 0.25)',
+        particle: 'rgba(255, 255, 255, 0.82)',
+        style: 'glacier'
     }
 };
 let currentThemeKey = 'cyber';
@@ -2774,6 +2776,31 @@ function toggleLobbyReady() {
     sendNet({ type: 'player_ready', ready: !myLobbyReady });
 }
 
+function getHpColorSet(pct) {
+    if (pct > 60) {
+        return {
+            main: '#22c55e',
+            grad: 'linear-gradient(90deg, #16a34a, #22c55e)',
+            glow: 'rgba(34, 197, 94, 0.55)',
+            text: '#4ade80'
+        };
+    }
+    if (pct > 30) {
+        return {
+            main: '#eab308',
+            grad: 'linear-gradient(90deg, #d97706, #eab308)',
+            glow: 'rgba(234, 179, 8, 0.6)',
+            text: '#facc15'
+        };
+    }
+    return {
+        main: '#ef4444',
+        grad: 'linear-gradient(90deg, #b91c1c, #ef4444)',
+        glow: 'rgba(239, 68, 68, 0.72)',
+        text: '#fb7185'
+    };
+}
+
 function updateHpBarVisual(playerKey, hp, maxHp = 100) {
     const clamped = Math.max(0, Math.round(hp));
     const pct = Math.max(0, Math.min(100, (clamped / Math.max(1, maxHp)) * 100));
@@ -2781,22 +2808,12 @@ function updateHpBarVisual(playerKey, hp, maxHp = 100) {
     const fillEl = document.getElementById(playerKey + '-hp-fill');
     if (!valEl || !fillEl) return;
 
+    const palette = getHpColorSet(pct);
     valEl.innerText = clamped + ' HP';
     fillEl.style.width = pct + '%';
-
-    if (pct > 60) {
-        fillEl.style.background = 'linear-gradient(90deg, #16a34a, #22c55e)';
-        fillEl.style.boxShadow = '0 0 10px rgba(34, 197, 94, 0.55)';
-        valEl.style.color = '#4ade80';
-    } else if (pct > 30) {
-        fillEl.style.background = 'linear-gradient(90deg, #d97706, #fbbf24)';
-        fillEl.style.boxShadow = '0 0 10px rgba(251, 191, 36, 0.55)';
-        valEl.style.color = '#fbbf24';
-    } else {
-        fillEl.style.background = 'linear-gradient(90deg, #b91c1c, #ef4444)';
-        fillEl.style.boxShadow = '0 0 12px rgba(239, 68, 68, 0.7)';
-        valEl.style.color = '#fb7185';
-    }
+    fillEl.style.background = palette.grad;
+    fillEl.style.boxShadow = '0 0 10px ' + palette.glow;
+    valEl.style.color = palette.text;
 }
 
 function updateFuelUI(fuelValue) {
@@ -3273,11 +3290,18 @@ function playExplosionSound(isDigger = false) {
     noise.start();
 }
 
-const ambientParticles = Array.from({ length: 42 }, () => ({
+const ambientParticles = Array.from({ length: 48 }, () => ({
     x: Math.random() * W,
     y: Math.random() * H,
-    r: Math.random() * 2.4 + 0.9,
-    speedY: Math.random() * 0.8 + 0.3
+    r: Math.random() * 2.5 + 0.9,
+    speedY: Math.random() * 0.9 + 0.35
+}));
+
+const skyStars = Array.from({ length: 36 }, (_, i) => ({
+    x: ((i * 197) % W) + 12,
+    y: ((i * 83) % 210) + 18,
+    r: (i % 3) * 0.7 + 1,
+    phase: i * 0.7
 }));
 
 let terrain = [];
@@ -3407,12 +3431,48 @@ class Stickman {
         }
     }
 
+    drawFootHealthBar(footY, scale = 1) {
+        const pct = Math.max(0, Math.min(100, (this.hp / Math.max(1, this.maxHp)) * 100));
+        const palette = getHpColorSet(pct);
+        const barW = Math.round(52 * scale);
+        const barH = 6.5;
+        const bx = this.x - barW / 2;
+        const by = footY + 7;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(bx - 1, by - 1, barW + 2, barH + 2, 99);
+        ctx.fill();
+        ctx.stroke();
+
+        if (pct > 0) {
+            const fillGrad = ctx.createLinearGradient(bx, by, bx + barW, by);
+            fillGrad.addColorStop(0, palette.main);
+            fillGrad.addColorStop(1, '#ffffff');
+            ctx.fillStyle = palette.main;
+            ctx.shadowColor = palette.glow;
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, Math.max(4, (barW * pct) / 100), barH, 99);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
     drawMonster(footY, hipY, shoulderY, headY, swing, drawAngle, rad, handX, handY) {
         const scale = this.isBoss ? 1.24 : 1.06;
         ctx.save();
         ctx.translate(this.x, footY);
         ctx.scale(scale, scale);
         ctx.translate(-this.x, -footY);
+
+        const bodyGrad = ctx.createLinearGradient(this.x - 16, shoulderY, this.x + 16, footY);
+        bodyGrad.addColorStop(0, '#ffffff');
+        bodyGrad.addColorStop(0.35, this.frozenTurns > 0 ? '#7dd3fc' : this.color);
+        bodyGrad.addColorStop(1, '#1e1b4b');
 
         if (turn === this.id && !gameOver) {
             ctx.strokeStyle = this.color;
@@ -3423,7 +3483,7 @@ class Stickman {
         }
 
         ctx.strokeStyle = '#020617';
-        ctx.lineWidth = 9;
+        ctx.lineWidth = 9.5;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(this.x - swing * 0.4, hipY - 6);
@@ -3434,8 +3494,8 @@ class Stickman {
         ctx.lineTo(this.x, shoulderY);
         ctx.stroke();
 
-        ctx.strokeStyle = this.frozenTurns > 0 ? '#7dd3fc' : this.color;
-        ctx.lineWidth = 5.4;
+        ctx.strokeStyle = bodyGrad;
+        ctx.lineWidth = 5.6;
         ctx.beginPath();
         ctx.moveTo(this.x - swing * 0.4, hipY - 6);
         ctx.lineTo(this.x - swing, footY);
@@ -3459,14 +3519,14 @@ class Stickman {
         ctx.stroke();
 
         ctx.strokeStyle = '#020617';
-        ctx.lineWidth = 8;
+        ctx.lineWidth = 8.2;
         ctx.beginPath();
         ctx.moveTo(this.x, shoulderY);
         ctx.lineTo(handX, handY);
         ctx.stroke();
 
         ctx.strokeStyle = '#f8fafc';
-        ctx.lineWidth = 4.5;
+        ctx.lineWidth = 4.6;
         ctx.beginPath();
         ctx.moveTo(this.x, shoulderY);
         ctx.lineTo(handX, handY);
@@ -3486,9 +3546,12 @@ class Stickman {
         ctx.fillRect(11, -3.5, 4, 7);
         ctx.restore();
 
-        ctx.fillStyle = '#090d16';
+        const headGrad = ctx.createRadialGradient(this.x - 3, headY - 4, 2, this.x, headY, 13);
+        headGrad.addColorStop(0, '#334155');
+        headGrad.addColorStop(1, '#090d16');
+        ctx.fillStyle = headGrad;
         ctx.strokeStyle = this.color;
-        ctx.lineWidth = 3.6;
+        ctx.lineWidth = 3.8;
         ctx.beginPath();
         ctx.arc(this.x, headY, 12, 0, Math.PI * 2);
         ctx.fill();
@@ -3528,9 +3591,16 @@ class Stickman {
         const handX = this.x + Math.cos(rad) * 21;
         const handY = shoulderY - Math.sin(rad) * 21;
 
+        this.drawFootHealthBar(footY, this.isMonster ? (this.isBoss ? 1.24 : 1.06) : 1);
+
         if (this.isMonster) {
             this.drawMonster(footY, hipY, shoulderY, headY, swing, drawAngle, rad, handX, handY);
         } else {
+            const limb3DGrad = ctx.createLinearGradient(this.x - 10, shoulderY, this.x + 12, footY);
+            limb3DGrad.addColorStop(0, '#ffffff');
+            limb3DGrad.addColorStop(0.55, this.frozenTurns > 0 ? '#7dd3fc' : '#e2e8f0');
+            limb3DGrad.addColorStop(1, this.color);
+
             if (turn === this.id && !gameOver) {
                 ctx.strokeStyle = powerArmed[this.id] ? '#fbbf24' : this.color;
                 ctx.lineWidth = 2.4;
@@ -3550,7 +3620,7 @@ class Stickman {
             ctx.globalAlpha = this.isInvisible ? 0.24 : 1;
 
             ctx.strokeStyle = '#020617';
-            ctx.lineWidth = 7.6;
+            ctx.lineWidth = 8.2;
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             ctx.beginPath();
@@ -3562,8 +3632,8 @@ class Stickman {
             ctx.lineTo(this.x, shoulderY);
             ctx.stroke();
 
-            ctx.strokeStyle = this.frozenTurns > 0 ? '#7dd3fc' : '#ffffff';
-            ctx.lineWidth = 4.4;
+            ctx.strokeStyle = limb3DGrad;
+            ctx.lineWidth = 4.8;
             ctx.beginPath();
             ctx.moveTo(this.x - swing * 0.35, hipY - 8);
             ctx.lineTo(this.x - swing, footY);
@@ -3575,19 +3645,19 @@ class Stickman {
 
             ctx.fillStyle = this.color;
             ctx.beginPath();
-            ctx.arc(this.x, shoulderY, 3.6, 0, Math.PI * 2);
-            ctx.arc(this.x, hipY, 3.6, 0, Math.PI * 2);
+            ctx.arc(this.x, shoulderY, 3.8, 0, Math.PI * 2);
+            ctx.arc(this.x, hipY, 3.8, 0, Math.PI * 2);
             ctx.fill();
 
             ctx.strokeStyle = '#020617';
-            ctx.lineWidth = 7.4;
+            ctx.lineWidth = 7.8;
             ctx.beginPath();
             ctx.moveTo(this.x, shoulderY);
             ctx.lineTo(handX, handY);
             ctx.stroke();
 
             ctx.strokeStyle = this.color;
-            ctx.lineWidth = 4.4;
+            ctx.lineWidth = 4.6;
             ctx.beginPath();
             ctx.moveTo(this.x, shoulderY);
             ctx.lineTo(handX, handY);
@@ -3607,11 +3677,14 @@ class Stickman {
             ctx.fillRect(11, -3.5, 4, 7);
             ctx.restore();
 
+            const head3D = ctx.createRadialGradient(this.x - 3, headY - 3, 1.5, this.x, headY, 11);
+            head3D.addColorStop(0, '#334155');
+            head3D.addColorStop(1, '#090d16');
             ctx.beginPath();
             ctx.arc(this.x, headY, 10.5, 0, Math.PI * 2);
-            ctx.fillStyle = '#090d16';
+            ctx.fillStyle = head3D;
             ctx.fill();
-            ctx.lineWidth = 3.6;
+            ctx.lineWidth = 3.8;
             ctx.strokeStyle = powerArmed[this.id] ? '#fbbf24' : this.color;
             ctx.stroke();
 
@@ -3928,7 +4001,7 @@ function startSearchTimer(mode = 'quick') {
     const elapsedEl = document.getElementById('dance-elapsed-label');
     if (elapsedEl) elapsedEl.innerText = '00:00';
     document.getElementById('status-msg').innerText = mode === 'invite'
-        ? 'Oda kuruldu! Arkadaşın katıldığında Hazırım lobisi açılır.'
+        ? 'Oda kuruldu! Davet bağlantısını paylaş, arkadaşın katıldığında Hazırım lobisi açılır.'
         : 'Rakip aranıyor... (0s)';
 
     searchTimerInterval = setInterval(() => {
@@ -4861,7 +4934,7 @@ function syncUI() {
 
 let lastSentMoveTime = 0;
 
-function drawModernArenaBackground(theme) {
+function drawModernArenaBackground(theme, nowSec) {
     const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
     skyGrad.addColorStop(0, theme.skyTop);
     skyGrad.addColorStop(0.55, theme.skyMid);
@@ -4869,11 +4942,31 @@ function drawModernArenaBackground(theme) {
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, W, H);
 
-    const glowGrad = ctx.createRadialGradient(W * 0.5, H * 0.25, 20, W * 0.5, H * 0.25, 420);
-    glowGrad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-    glowGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = glowGrad;
-    ctx.fillRect(0, 0, W, H);
+    skyStars.forEach((st) => {
+        const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(nowSec * 1.8 + st.phase));
+        ctx.fillStyle = theme.style === 'desert' ? 'rgba(253, 224, 71, ' + twinkle + ')' : 'rgba(255, 255, 255, ' + twinkle + ')';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    const sunX = theme.style === 'desert' ? W * 0.76 : (theme.style === 'glacier' ? W * 0.22 : W * 0.5);
+    const sunY = theme.style === 'desert' ? 145 : 115;
+    const sunGrad = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 175);
+    if (theme.style === 'desert') {
+        sunGrad.addColorStop(0, 'rgba(251, 191, 36, 0.38)');
+        sunGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    } else if (theme.style === 'glacier') {
+        sunGrad.addColorStop(0, 'rgba(186, 230, 253, 0.32)');
+        sunGrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+    } else {
+        sunGrad.addColorStop(0, 'rgba(56, 189, 248, 0.24)');
+        sunGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    }
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 175, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.fillStyle = theme.ridgeFar;
     ctx.beginPath();
@@ -4893,8 +4986,8 @@ function drawModernArenaBackground(theme) {
 
     ctx.fillStyle = theme.particle;
     ambientParticles.forEach(ap => {
-        ap.x += wind * 0.45;
-        ap.y += ap.speedY;
+        ap.x += wind * 0.5 + (theme.style === 'desert' ? 0.4 : 0);
+        ap.y += theme.style === 'glacier' ? ap.speedY * 1.15 : ap.speedY;
         if (ap.x < 0) ap.x = W;
         if (ap.x > W) ap.x = 0;
         if (ap.y > H) ap.y = 0;
@@ -4954,7 +5047,8 @@ function drawModernTerrain(theme) {
     ctx.restore();
 }
 
-function loop() {
+function loop(nowMs = 0) {
+    const nowSec = nowMs / 1000;
     ctx.save();
     if (shakeTime > 0) {
         ctx.translate((Math.random() - 0.5) * shakeIntensity, (Math.random() - 0.5) * shakeIntensity);
@@ -4962,7 +5056,7 @@ function loop() {
     }
 
     const theme = THEMES[currentThemeKey] || THEMES.cyber;
-    drawModernArenaBackground(theme);
+    drawModernArenaBackground(theme, nowSec);
 
     if (!p1 || !p2) {
         ctx.restore();
@@ -5197,7 +5291,7 @@ function loop() {
     requestAnimationFrame(loop);
 }
 
-loop();
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>`;
@@ -5387,178 +5481,142 @@ function startLobbyTimer(match) {
             const p1R = !!activeMatch.players.p1.ready;
             const p2R = !!activeMatch.players.p2.ready;
             if (p1R && !p2R) {
-                safeSend(activeMatch.players.p1.ws, { type: 'error', message: 'Rakip lobi süresinde hazır vermedi.' });
-                safeSend(activeMatch.players.p2.ws, { type: 'error', message: 'Lobi süresi doldu.' });
-            } else if (p2R && !p1R) {
-                safeSend(activeMatch.players.p2.ws, { type: 'error', message: 'Rakip lobi süresinde hazır vermedi.' });
-                safeSend(activeMatch.players.p1.ws, { type: 'error', message: 'Lobi süresi doldu.' });
+                safeSend(activeMatch.players.p1.ws, { type: 'error', message: 'Rakip süre dolana kadar hazır olmadı.' });
+                safeSend(activeMatch.players.p2.ws, { type: 'error', message: 'Hazır olmadığın için lobi kapatıldı.' });
+                rooms.delete(activeMatch.id);
+            } else if (!p1R && p2R) {
+                safeSend(activeMatch.players.p2.ws, { type: 'error', message: 'Rakip süre dolana kadar hazır olmadı.' });
+                safeSend(activeMatch.players.p1.ws, { type: 'error', message: 'Hazır olmadığın için lobi kapatıldı.' });
+                rooms.delete(activeMatch.id);
             } else {
-                broadcastMatch(activeMatch, { type: 'error', message: 'Lobi bekleme süresi doldu, tekrar eşleşebilirsin.' });
+                safeSend(activeMatch.players.p1.ws, { type: 'error', message: 'Lobi bekleme süresi (45s) doldu.' });
+                safeSend(activeMatch.players.p2.ws, { type: 'error', message: 'Lobi bekleme süresi (45s) doldu.' });
+                rooms.delete(activeMatch.id);
             }
-            rooms.delete(activeMatch.id);
         }
     }, 1000);
 }
 
-function beginActiveMatch(match) {
+function launchMatchFromLobby(match) {
     clearInterval(match.timer);
     match.phase = 'playing';
     match.turn = 'p1';
     match.timeLeft = 20;
-    match.players.p1.winRecorded = false;
-    match.players.p2.winRecorded = false;
+    match.wind = Math.floor(Math.random() * 11) - 5;
 
-    const playersInfo = [
+    ['p1', 'p2'].forEach((r) => {
+        const st = match.players[r];
+        st.hp = 100;
+        st.fuel = 100;
+        st.rage = 0;
+        st.powerArmed = false;
+        st.invisibleTurns = 0;
+        st.iceCooldown = 0;
+        st.planeCooldown = 0;
+        st.healedThisTurn = false;
+        st.healUsedTotal = false;
+        st.stealthUsedTotal = false;
+        st.rematchReady = false;
+        st.winRecorded = false;
+    });
+
+    const playersList = [
         { role: 'p1', name: match.players.p1.name },
         { role: 'p2', name: match.players.p2.name }
     ];
 
-    safeSend(match.players.p1.ws, {
-        type: 'match_start',
-        roomId: match.id,
-        yourRole: 'p1',
-        reconnectToken: match.players.p1.token,
-        theme: match.theme,
-        seed1: match.seed1,
-        seed2: match.seed2,
-        wind: match.wind,
-        players: playersInfo
-    });
-
-    safeSend(match.players.p2.ws, {
-        type: 'match_start',
-        roomId: match.id,
-        yourRole: 'p2',
-        reconnectToken: match.players.p2.token,
-        theme: match.theme,
-        seed1: match.seed1,
-        seed2: match.seed2,
-        wind: match.wind,
-        players: playersInfo
-    });
-
-    startTurnTimer(match);
-}
-
-function resetMatchForRematch(match) {
-    clearInterval(match.timer);
-    match.theme = THEMES[Math.floor(Math.random() * THEMES.length)];
-    match.seed1 = Number((Math.random() * Math.PI * 2).toFixed(4));
-    match.seed2 = Number((Math.random() * Math.PI * 2).toFixed(4));
-    match.wind = Math.floor(Math.random() * 11) - 5;
-    match.turn = 'p1';
-    match.timeLeft = 20;
-    match.phase = 'playing';
-
     ['p1', 'p2'].forEach((role) => {
-        const p = match.players[role];
-        p.hp = 100;
-        p.fuel = 100;
-        p.rage = 0;
-        p.powerArmed = false;
-        p.invisibleTurns = 0;
-        p.iceCooldown = 0;
-        p.planeCooldown = 0;
-        p.healedThisTurn = false;
-        p.healUsedTotal = false;
-        p.stealthUsedTotal = false;
-        p.rematchReady = false;
-        p.winRecorded = false;
+        const st = match.players[role];
+        safeSend(st.ws, {
+            type: 'match_start',
+            roomId: match.id,
+            yourRole: role,
+            reconnectToken: st.token,
+            players: playersList,
+            theme: match.theme,
+            seed1: match.seed1,
+            seed2: match.seed2,
+            wind: match.wind
+        });
     });
 
-    broadcastMatch(match, {
-        type: 'rematch_start',
-        theme: match.theme,
-        seed1: match.seed1,
-        seed2: match.seed2,
-        wind: match.wind
-    });
-
-    startTurnTimer(match);
+    startMatchTurnTimer(match);
 }
 
-function createLobbyMatch(roomId, p1Profile, p2Profile) {
-    const p1 = createPlayerState(p1Profile.ws, 'p1', p1Profile);
-    const p2 = createPlayerState(p2Profile.ws, 'p2', p2Profile);
+function startMatchTurnTimer(match) {
+    clearInterval(match.timer);
+    match.timeLeft = 20;
+    match.timer = setInterval(() => {
+        const currentMatch = rooms.get(match.id);
+        if (!currentMatch || currentMatch.phase !== 'playing') {
+            clearInterval(match.timer);
+            return;
+        }
+        if (currentMatch.turn === 'animating') return;
 
-    const match = {
-        id: roomId,
-        phase: 'lobby',
-        lobbyTimeLeft: LOBBY_TIMEOUT_SEC,
-        theme: THEMES[Math.floor(Math.random() * THEMES.length)],
-        seed1: Number((Math.random() * Math.PI * 2).toFixed(4)),
-        seed2: Number((Math.random() * Math.PI * 2).toFixed(4)),
-        wind: Math.floor(Math.random() * 11) - 5,
-        turn: 'p1',
-        timeLeft: 20,
-        timer: null,
-        players: { p1, p2 }
-    };
+        currentMatch.timeLeft -= 1;
+        broadcastMatch(currentMatch, { type: 'timer', timeLeft: currentMatch.timeLeft });
 
-    p1.ws.matchId = roomId;
-    p1.ws.role = 'p1';
-    p2.ws.matchId = roomId;
-    p2.ws.role = 'p2';
-
-    rooms.set(roomId, match);
-    startLobbyTimer(match);
+        if (currentMatch.timeLeft <= 0) {
+            const nextPlayer = currentMatch.turn === 'p1' ? 'p2' : 'p1';
+            advanceOnlineTurn(currentMatch, nextPlayer);
+        }
+    }, 1000);
 }
 
-function advanceTurn(match, shooterRole) {
-    if (!match || match.phase !== 'playing') return;
-    const nextRole = shooterRole === 'p1' ? 'p2' : 'p1';
-    match.turn = nextRole;
+function advanceOnlineTurn(match, nextPlayer) {
+    match.turn = nextPlayer;
     match.wind = Math.floor(Math.random() * 11) - 5;
     match.timeLeft = 20;
 
-    const nextPlayer = match.players[nextRole];
-    if (nextPlayer.invisibleTurns > 0) nextPlayer.invisibleTurns -= 1;
-    if (nextPlayer.iceCooldown > 0) nextPlayer.iceCooldown -= 1;
-    if (nextPlayer.planeCooldown > 0) nextPlayer.planeCooldown -= 1;
-    nextPlayer.healedThisTurn = false;
-    nextPlayer.fuel = 100;
+    const unitState = match.players[nextPlayer];
+    unitState.fuel = 100;
+    unitState.healedThisTurn = false;
+
+    if (unitState.invisibleTurns > 0) unitState.invisibleTurns -= 1;
+    if (unitState.iceCooldown > 0) unitState.iceCooldown -= 1;
+    if (unitState.planeCooldown > 0) unitState.planeCooldown -= 1;
 
     const crate = Math.random() < 0.45
-        ? { id: Date.now(), x: Math.floor(260 + Math.random() * 680), kind: Math.random() < 0.5 ? 'heal' : 'energy' }
+        ? { id: Date.now() + Math.floor(Math.random() * 999), x: Math.floor(260 + Math.random() * 680), kind: Math.random() < 0.5 ? 'heal' : 'energy' }
         : null;
 
     broadcastMatch(match, {
         type: 'next_turn',
-        turn: nextRole,
+        turn: nextPlayer,
         wind: match.wind,
         crate,
         state: {
-            invisibleTurns: nextPlayer.invisibleTurns,
-            iceCooldown: nextPlayer.iceCooldown,
-            planeCooldown: nextPlayer.planeCooldown
+            invisibleTurns: unitState.invisibleTurns,
+            iceCooldown: unitState.iceCooldown,
+            planeCooldown: unitState.planeCooldown
         },
         combat: {
             p1: { rage: match.players.p1.rage, powerArmed: match.players.p1.powerArmed },
             p2: { rage: match.players.p2.rage, powerArmed: match.players.p2.powerArmed }
         }
     });
-
-    startTurnTimer(match);
 }
 
-function startTurnTimer(match) {
-    clearInterval(match.timer);
-    match.timeLeft = 20;
-    broadcastMatch(match, { type: 'timer', timeLeft: match.timeLeft });
-
-    match.timer = setInterval(() => {
-        const activeMatch = rooms.get(match.id);
-        if (!activeMatch || activeMatch.phase !== 'playing') {
-            clearInterval(match.timer);
-            return;
-        }
-        activeMatch.timeLeft -= 1;
-        broadcastMatch(activeMatch, { type: 'timer', timeLeft: activeMatch.timeLeft });
-
-        if (activeMatch.timeLeft <= 0) {
-            advanceTurn(activeMatch, activeMatch.turn);
-        }
-    }, 1000);
+function createMatchRoom(roomId, p1State, p2State) {
+    const match = {
+        id: roomId,
+        phase: 'lobby',
+        players: { p1: p1State, p2: p2State },
+        theme: THEMES[Math.floor(Math.random() * THEMES.length)],
+        seed1: Math.random() * Math.PI * 2,
+        seed2: Math.random() * Math.PI * 2,
+        wind: Math.floor(Math.random() * 11) - 5,
+        turn: 'p1',
+        timeLeft: 20,
+        lobbyTimeLeft: LOBBY_TIMEOUT_SEC,
+        timer: null
+    };
+    p1State.roomId = roomId;
+    p2State.roomId = roomId;
+    rooms.set(roomId, match);
+    startLobbyTimer(match);
+    return match;
 }
 
 wss.on('connection', (ws) => {
@@ -5572,226 +5630,286 @@ wss.on('connection', (ws) => {
 
         if (msg.type === 'reconnect_match') {
             const match = rooms.get(msg.roomId);
-            if (!match || match.phase !== 'playing') return;
-            const role = ['p1', 'p2'].find((r) => match.players[r].token === msg.token);
-            if (!role) return;
-
-            const player = match.players[role];
-            if (player.disconnectTimer) {
-                clearTimeout(player.disconnectTimer);
-                player.disconnectTimer = null;
+            if (!match) {
+                safeSend(ws, { type: 'error', message: 'Aktif maç bulunamadı.' });
+                return;
             }
-            player.ws = ws;
-            ws.matchId = match.id;
+            const role = ['p1', 'p2'].find((r) => match.players[r] && match.players[r].token === msg.token);
+            if (!role) {
+                safeSend(ws, { type: 'error', message: 'Bağlantı anahtarı geçersiz.' });
+                return;
+            }
+            const pState = match.players[role];
+            if (pState.disconnectTimer) {
+                clearTimeout(pState.disconnectTimer);
+                pState.disconnectTimer = null;
+            }
+            pState.ws = ws;
+            ws.roomId = match.id;
             ws.role = role;
 
+            const oppRole = role === 'p1' ? 'p2' : 'p1';
+            safeSend(match.players[oppRole].ws, { type: 'opponent_reconnected' });
             safeSend(ws, {
                 type: 'reconnected',
                 turn: match.turn,
                 wind: match.wind,
                 timeLeft: match.timeLeft
             });
-
-            const otherRole = role === 'p1' ? 'p2' : 'p1';
-            safeSend(match.players[otherRole].ws, { type: 'opponent_reconnected' });
             return;
         }
 
         if (msg.type === 'quick_match') {
-            const profile = {
-                ws,
-                name: (msg.name || 'Oyuncu').trim().slice(0, 12),
-                playerId: msg.playerId || '',
-                recoveryCode: msg.recoveryCode || ''
-            };
             if (quickMatchQueue && quickMatchQueue.ws !== ws && quickMatchQueue.ws.readyState === WebSocket.OPEN) {
-                const p1Profile = quickMatchQueue;
+                const waiting = quickMatchQueue;
                 quickMatchQueue = null;
-                const matchId = 'match_' + crypto.randomBytes(4).toString('hex');
-                createLobbyMatch(matchId, p1Profile, profile);
+                waiting.ws.isQueued = false;
+
+                const p1State = createPlayerState(waiting.ws, 'p1', {
+                    name: waiting.name,
+                    playerId: waiting.playerId,
+                    recoveryCode: waiting.recoveryCode
+                });
+                const p2State = createPlayerState(ws, 'p2', {
+                    name: msg.name,
+                    playerId: msg.playerId,
+                    recoveryCode: msg.recoveryCode
+                });
+
+                waiting.ws.role = 'p1';
+                ws.role = 'p2';
+                createMatchRoom('qm_' + Date.now().toString(36), p1State, p2State);
             } else {
-                quickMatchQueue = profile;
+                ws.isQueued = true;
+                quickMatchQueue = {
+                    ws,
+                    name: msg.name || 'Oyuncu',
+                    playerId: msg.playerId || '',
+                    recoveryCode: msg.recoveryCode || ''
+                };
                 safeSend(ws, { type: 'searching' });
             }
             return;
         }
 
         if (msg.type === 'join_room') {
-            const code = (msg.room || '').trim().toUpperCase();
-            if (!code) return;
-            const roomKey = 'room_' + code;
-            const existing = rooms.get(roomKey);
-            const profile = {
-                ws,
-                name: (msg.name || 'Oyuncu').trim().slice(0, 12),
-                playerId: msg.playerId || '',
-                recoveryCode: msg.recoveryCode || ''
-            };
+            const roomCode = String(msg.room || '').trim().toUpperCase();
+            if (!roomCode) return;
 
+            const existing = rooms.get(roomCode);
             if (!existing) {
-                rooms.set(roomKey, {
-                    id: roomKey,
-                    phase: 'waiting_invite',
-                    hostProfile: profile
+                const hostState = createPlayerState(ws, 'p1', {
+                    name: msg.name || 'Kurucu',
+                    playerId: msg.playerId || '',
+                    recoveryCode: msg.recoveryCode || ''
                 });
-                ws.waitingRoomKey = roomKey;
-                safeSend(ws, { type: 'waiting_room', role: 'p1', room: code });
-            } else if (existing.phase === 'waiting_invite') {
-                rooms.delete(roomKey);
-                createLobbyMatch(roomKey, existing.hostProfile, profile);
+                hostState.roomId = roomCode;
+                ws.role = 'p1';
+                ws.roomId = roomCode;
+                rooms.set(roomCode, {
+                    id: roomCode,
+                    phase: 'waiting_guest',
+                    players: { p1: hostState, p2: null },
+                    timer: null
+                });
+                safeSend(ws, { type: 'waiting_room', role: 'p1', room: roomCode });
+            } else if (existing.phase === 'waiting_guest' && !existing.players.p2) {
+                const guestState = createPlayerState(ws, 'p2', {
+                    name: msg.name || 'Misafir',
+                    playerId: msg.playerId || '',
+                    recoveryCode: msg.recoveryCode || ''
+                });
+                ws.role = 'p2';
+                ws.roomId = roomCode;
+                const match = createMatchRoom(roomCode, existing.players.p1, guestState);
+                sendLobbySnapshot(match);
             } else {
-                safeSend(ws, { type: 'error', message: 'Bu davet odası dolu veya süresi geçmiş.' });
+                safeSend(ws, { type: 'error', message: 'Bu oda dolu veya mevcut değil.' });
             }
             return;
         }
 
         if (msg.type === 'player_ready') {
-            const match = rooms.get(ws.matchId);
+            const match = rooms.get(ws.roomId);
             if (!match || match.phase !== 'lobby' || !ws.role) return;
-            const player = match.players[ws.role];
-            player.ready = !!msg.ready;
+            const pState = match.players[ws.role];
+            if (!pState) return;
+
+            pState.ready = !!msg.ready;
+            sendLobbySnapshot(match);
 
             if (match.players.p1.ready && match.players.p2.ready) {
-                beginActiveMatch(match);
-            } else {
-                sendLobbySnapshot(match);
+                launchMatchFromLobby(match);
             }
             return;
         }
 
         if (msg.type === 'update_profile') {
-            const match = rooms.get(ws.matchId);
+            const match = rooms.get(ws.roomId);
             if (match && ws.role && match.players[ws.role]) {
-                const p = match.players[ws.role];
-                if (msg.name) p.name = String(msg.name).trim().slice(0, 12);
-                if (msg.playerId) p.playerId = String(msg.playerId);
-                if (msg.recoveryCode) p.recoveryCode = String(msg.recoveryCode);
+                if (msg.name) match.players[ws.role].name = String(msg.name).slice(0, 14);
+                if (msg.playerId) match.players[ws.role].playerId = String(msg.playerId);
+                if (msg.recoveryCode) match.players[ws.role].recoveryCode = String(msg.recoveryCode);
             }
             return;
         }
 
         if (msg.type === 'cancel_search') {
-            if (quickMatchQueue && quickMatchQueue.ws === ws) quickMatchQueue = null;
-            if (ws.waitingRoomKey) {
-                const r = rooms.get(ws.waitingRoomKey);
-                if (r && r.phase === 'waiting_invite') rooms.delete(ws.waitingRoomKey);
-                ws.waitingRoomKey = null;
+            if (quickMatchQueue && quickMatchQueue.ws === ws) {
+                quickMatchQueue = null;
+            }
+            ws.isQueued = false;
+            if (ws.roomId) {
+                const m = rooms.get(ws.roomId);
+                if (m) {
+                    clearInterval(m.timer);
+                    const oppRole = ws.role === 'p1' ? 'p2' : 'p1';
+                    if (m.players && m.players[oppRole] && m.players[oppRole].ws) {
+                        safeSend(m.players[oppRole].ws, { type: 'opponent_left' });
+                    }
+                    rooms.delete(ws.roomId);
+                }
             }
             return;
         }
 
-        const match = rooms.get(ws.matchId);
+        const match = rooms.get(ws.roomId);
         if (!match || !ws.role) return;
-        const otherRole = ws.role === 'p1' ? 'p2' : 'p1';
-        const otherWs = match.players[otherRole] && match.players[otherRole].ws;
+        const oppRole = ws.role === 'p1' ? 'p2' : 'p1';
+        const oppSocket = match.players[oppRole] ? match.players[oppRole].ws : null;
 
-        if (msg.type === 'sync_move' || msg.type === 'fire') {
-            if (msg.type === 'fire') {
-                clearInterval(match.timer);
-                if (msg.powerBoost) {
-                    match.players[ws.role].powerArmed = true;
-                    match.players[ws.role].rage = 0;
-                }
-            }
-            safeSend(otherWs, msg);
+        if (msg.type === 'sync_move' || msg.type === 'crate_collected') {
+            safeSend(oppSocket, msg);
         } else if (msg.type === 'activate_stealth') {
-            const player = match.players[ws.role];
-            if (player.stealthUsedTotal || player.invisibleTurns > 0) return;
-            player.stealthUsedTotal = true;
-            player.invisibleTurns = 2;
-            broadcastMatch(match, { type: 'activate_stealth', player: ws.role, invisibleTurns: 2 });
+            const uState = match.players[ws.role];
+            if (!uState || uState.stealthUsedTotal || uState.invisibleTurns > 0) return;
+            uState.stealthUsedTotal = true;
+            uState.invisibleTurns = 2;
+            const payload = { type: 'activate_stealth', player: ws.role, invisibleTurns: 2 };
+            safeSend(ws, payload);
+            safeSend(oppSocket, payload);
         } else if (msg.type === 'activate_power') {
-            const player = match.players[ws.role];
-            if (player.rage < 50 || player.powerArmed) return;
-            player.rage = 0;
-            player.powerArmed = true;
-            broadcastMatch(match, { type: 'activate_power', player: ws.role });
+            const uState = match.players[ws.role];
+            if (!uState || uState.rage < 50 || uState.powerArmed) return;
+            uState.rage = 0;
+            uState.powerArmed = true;
+            const payload = { type: 'activate_power', player: ws.role };
+            safeSend(ws, payload);
+            safeSend(oppSocket, payload);
         } else if (msg.type === 'use_heal') {
-            const player = match.players[ws.role];
-            if (player.healUsedTotal || player.hp >= 100 || player.fuel < 50) return;
-            player.fuel = Math.max(0, player.fuel - 50);
-            player.healUsedTotal = true;
-            player.healedThisTurn = true;
-            player.hp = Math.min(100, player.hp + 25);
-            broadcastMatch(match, { type: 'use_heal', player: ws.role, hp: player.hp, fuel: player.fuel });
+            const uState = match.players[ws.role];
+            if (!uState || uState.healUsedTotal || uState.hp >= 100 || uState.fuel < 50) return;
+            uState.fuel = Math.max(0, uState.fuel - 50);
+            uState.healUsedTotal = true;
+            uState.healedThisTurn = true;
+            uState.hp = Math.min(100, uState.hp + 25);
+            const payload = { type: 'use_heal', player: ws.role, hp: uState.hp, fuel: uState.fuel };
+            safeSend(ws, payload);
+            safeSend(oppSocket, payload);
+        } else if (msg.type === 'fire') {
+            const uState = match.players[ws.role];
+            const boosted = !!(msg.powerBoost || (uState && uState.powerArmed));
+            if (uState) uState.powerArmed = false;
+            match.turn = 'animating';
+            safeSend(oppSocket, { ...msg, powerBoost: boosted });
         } else if (msg.type === 'turn_resolved') {
-            advanceTurn(match, ws.role);
-        } else if (msg.type === 'crate_collected') {
-            safeSend(otherWs, msg);
+            const nextPlayer = ws.role === 'p1' ? 'p2' : 'p1';
+            advanceOnlineTurn(match, nextPlayer);
         } else if (msg.type === 'match_end') {
-            clearInterval(match.timer);
-            match.phase = 'finished';
             const winnerRole = msg.winnerRole === 'p2' ? 'p2' : 'p1';
-            const winnerPlayer = match.players[winnerRole];
-
-            if (winnerPlayer && winnerPlayer.playerId && !winnerPlayer.winRecorded) {
-                winnerPlayer.winRecorded = true;
+            const winnerState = match.players[winnerRole];
+            if (winnerState && !winnerState.winRecorded && winnerState.playerId) {
+                winnerState.winRecorded = true;
                 try {
                     const standing = await recordWinToLeaderboard({
-                        playerId: winnerPlayer.playerId,
-                        nickname: winnerPlayer.name,
-                        recoveryCode: winnerPlayer.recoveryCode,
-                        reportedStreak: msg.streak
+                        playerId: winnerState.playerId,
+                        nickname: winnerState.name,
+                        recoveryCode: winnerState.recoveryCode,
+                        reportedStreak: msg.streak || 1
                     });
-                    safeSend(winnerPlayer.ws, {
-                        type: 'leaderboard_updated',
-                        winnerRole,
-                        standing
-                    });
+                    if (standing) {
+                        broadcastMatch(match, {
+                            type: 'leaderboard_updated',
+                            winnerRole,
+                            standing
+                        });
+                    }
                 } catch (err) {
-                    console.error('Failed to record win:', err.message);
+                    console.error('Leaderboard save error:', err.message);
                 }
             }
         } else if (msg.type === 'rematch_request') {
             match.players[ws.role].rematchReady = true;
             if (match.players.p1.rematchReady && match.players.p2.rematchReady) {
-                resetMatchForRematch(match);
+                match.players.p1.rematchReady = false;
+                match.players.p2.rematchReady = false;
+                match.players.p1.winRecorded = false;
+                match.players.p2.winRecorded = false;
+                match.players.p1.rage = 0;
+                match.players.p2.rage = 0;
+                match.players.p1.powerArmed = false;
+                match.players.p2.powerArmed = false;
+                match.theme = THEMES[Math.floor(Math.random() * THEMES.length)];
+                match.seed1 = Math.random() * Math.PI * 2;
+                match.seed2 = Math.random() * Math.PI * 2;
+                match.wind = Math.floor(Math.random() * 11) - 5;
+                match.turn = 'p1';
+                match.timeLeft = 20;
+                broadcastMatch(match, {
+                    type: 'rematch_start',
+                    theme: match.theme,
+                    seed1: match.seed1,
+                    seed2: match.seed2,
+                    wind: match.wind
+                });
+                startMatchTurnTimer(match);
             } else {
-                safeSend(otherWs, { type: 'rematch_request' });
+                safeSend(oppSocket, { type: 'rematch_request' });
             }
         }
     });
 
     ws.on('close', () => {
-        if (quickMatchQueue && quickMatchQueue.ws === ws) quickMatchQueue = null;
-        if (ws.waitingRoomKey) {
-            const r = rooms.get(ws.waitingRoomKey);
-            if (r && r.phase === 'waiting_invite') rooms.delete(ws.waitingRoomKey);
+        if (quickMatchQueue && quickMatchQueue.ws === ws) {
+            quickMatchQueue = null;
         }
+        if (ws.roomId) {
+            const match = rooms.get(ws.roomId);
+            if (!match) return;
 
-        const match = rooms.get(ws.matchId);
-        if (match && ws.role && match.players[ws.role]) {
-            const disconnectedPlayer = match.players[ws.role];
-            const otherRole = ws.role === 'p1' ? 'p2' : 'p1';
-            const otherPlayer = match.players[otherRole];
+            if (match.phase === 'waiting_guest') {
+                rooms.delete(ws.roomId);
+                return;
+            }
 
             if (match.phase === 'lobby') {
                 clearInterval(match.timer);
-                safeSend(otherPlayer && otherPlayer.ws, { type: 'error', message: 'Rakip lobiden ayrıldı.' });
-                rooms.delete(match.id);
+                const oppRole = ws.role === 'p1' ? 'p2' : 'p1';
+                if (match.players[oppRole] && match.players[oppRole].ws) {
+                    safeSend(match.players[oppRole].ws, { type: 'opponent_left' });
+                }
+                rooms.delete(ws.roomId);
                 return;
             }
 
-            if (match.phase === 'playing') {
-                safeSend(otherPlayer && otherPlayer.ws, { type: 'opponent_reconnecting' });
-                disconnectedPlayer.disconnectTimer = setTimeout(() => {
-                    const activeMatch = rooms.get(match.id);
-                    if (!activeMatch) return;
-                    clearInterval(activeMatch.timer);
-                    safeSend(otherPlayer && otherPlayer.ws, { type: 'opponent_left' });
+            const pState = match.players[ws.role];
+            const oppRole = ws.role === 'p1' ? 'p2' : 'p1';
+            const oppState = match.players[oppRole];
+
+            if (pState) {
+                safeSend(oppState && oppState.ws, { type: 'opponent_reconnecting' });
+                pState.disconnectTimer = setTimeout(() => {
+                    clearInterval(match.timer);
+                    if (oppState && oppState.ws) {
+                        safeSend(oppState.ws, { type: 'opponent_left' });
+                    }
                     rooms.delete(match.id);
-                }, 15000);
-                return;
+                }, 12000);
             }
-
-            clearInterval(match.timer);
-            safeSend(otherPlayer && otherPlayer.ws, { type: 'opponent_left' });
-            rooms.delete(match.id);
         }
     });
 });
 
 server.listen(PORT, () => {
-    console.log('STICK BLAST sunucusu http://localhost:' + PORT + ' üzerinde çalışıyor');
-    console.log('Liderlik Tablosu Depolaması:', hasSupabaseConfig() ? 'Supabase Aktif' : 'Bellek (Geçici)');
+    console.log('STICK BLAST sunucusu http://localhost:' + PORT + ' adresinde aktif!');
 });
