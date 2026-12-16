@@ -1,389 +1,365 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { WebSocketServer } = require('ws');
+const WebSocket = require('ws');
 
 const PORT = process.env.PORT || 3000;
 const THEMES = ['cyber', 'desert', 'glacier'];
 
-// Basit HTTP sunucusu (index.html ve statik dosyaları sunar)
 const server = http.createServer((req, res) => {
-    const cleanUrl = req.url.split('?')[0];
-    const filePath = path.join(__dirname, cleanUrl === '/' ? 'index.html' : cleanUrl);
+    const cleanUrl = (req.url || '/').split('?')[0];
+    let filePath = path.join(__dirname, 'index.html');
 
-    const extMap = {
+    if (cleanUrl !== '/' && cleanUrl !== '/index.html') {
+        const candidate = path.join(__dirname, cleanUrl);
+        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+            filePath = candidate;
+        }
+    }
+
+    const ext = path.extname(filePath).toLowerCase();
+    const mimeTypes = {
         '.html': 'text/html; charset=utf-8',
         '.js': 'application/javascript; charset=utf-8',
         '.css': 'text/css; charset=utf-8',
-        '.json': 'application/json; charset=utf-8'
+        '.json': 'application/json; charset=utf-8',
+        '.png': 'image/png',
+        '.svg': 'image/svg+xml'
     };
 
-    const ext = path.extname(filePath);
-    if (!extMap[ext]) {
-        res.writeHead(404);
-        return res.end('Not Found');
-    }
-
-    fs.readFile(filePath, (err, content) => {
-        if (err) {
-            res.writeHead(404);
-            return res.end('Dosya bulunamadi');
-        }
-        res.writeHead(200, { 'Content-Type': extMap[ext] });
-        res.end(content);
-    });
+    res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' });
+    fs.createReadStream(filePath).pipe(res);
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocket.Server({ server });
 
-let quickMatchQueue = null; // { ws, name }
-const rooms = new Map();    // roomCode -> roomState
+let quickMatchQueue = null;
+const rooms = new Map();
 
-function sendJson(ws, payload) {
-    if (ws && ws.readyState === 1) {
-        ws.send(JSON.stringify(payload));
-    }
-}
-
-function randomWind() {
-    return Math.floor(Math.random() * 11) - 5; // -5 .. +5
-}
-
-function randomCrate() {
-    if (Math.random() >= 0.45) return null;
-    return {
-        id: Date.now() + Math.floor(Math.random() * 1000),
-        x: Math.floor(260 + Math.random() * 680),
-        kind: Math.random() < 0.5 ? 'heal' : 'energy'
-    };
-}
-
-function createInitialPlayerState(ws, role, name) {
+function createPlayerState(ws, role, name) {
     return {
         ws,
         role,
-        name: (name || (role === 'p1' ? 'Oyuncu 1' : 'Oyuncu 2')).slice(0, 12),
+        name: name || (role === 'p1' ? 'Oyuncu 1' : 'Oyuncu 2'),
         hp: 100,
         fuel: 100,
+        rage: 0,
+        powerArmed: false,
+        invisibleTurns: 0,
         iceCooldown: 0,
         planeCooldown: 0,
-        invisibleTurns: 0,
-        healUsedTotal: false,
         healedThisTurn: false,
+        healUsedTotal: false,
         stealthUsedTotal: false
     };
 }
 
-function broadcastRoom(room, payload, excludeWs = null) {
-    room.players.forEach((p) => {
-        if (p.ws !== excludeWs) {
-            sendJson(p.ws, payload);
-        }
+function createMatch(roomId, p1Socket, p1Name, p2Socket, p2Name) {
+    const p1 = createPlayerState(p1Socket, 'p1', p1Name);
+    const p2 = createPlayerState(p2Socket, 'p2', p2Name);
+
+    const match = {
+        id: roomId,
+        theme: THEMES[Math.floor(Math.random() * THEMES.length)],
+        seed1: Number((Math.random() * Math.PI * 2).toFixed(4)),
+        seed2: Number((Math.random() * Math.PI * 2).toFixed(4)),
+        wind: Math.floor(Math.random() * 11) - 5,
+        turn: 'p1',
+        timeLeft: 20,
+        timer: null,
+        players: { p1, p2 }
+    };
+
+    p1Socket.matchId = roomId;
+    p1Socket.role = 'p1';
+    p2Socket.matchId = roomId;
+    p2Socket.role = 'p2';
+
+    rooms.set(roomId, match);
+
+    const playersInfo = [
+        { role: 'p1', name: p1.name },
+        { role: 'p2', name: p2.name }
+    ];
+
+    safeSend(p1.ws, {
+        type: 'match_start',
+        roomId,
+        yourRole: 'p1',
+        theme: match.theme,
+        seed1: match.seed1,
+        seed2: match.seed2,
+        wind: match.wind,
+        players: playersInfo
     });
+
+    safeSend(p2.ws, {
+        type: 'match_start',
+        roomId,
+        yourRole: 'p2',
+        theme: match.theme,
+        seed1: match.seed1,
+        seed2: match.seed2,
+        wind: match.wind,
+        players: playersInfo
+    });
+
+    startTurnTimer(match);
 }
 
-function startTurnTimer(room) {
-    clearInterval(room.timerInterval);
-    if (room.finished) return;
+function safeSend(ws, data) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(data));
+    }
+}
 
-    room.timeLeft = 20;
-    broadcastRoom(room, { type: 'timer', timeLeft: room.timeLeft });
+function broadcastMatch(match, data) {
+    safeSend(match.players.p1.ws, data);
+    safeSend(match.players.p2.ws, data);
+}
 
-    room.timerInterval = setInterval(() => {
-        if (room.finished || room.isAnimating) return;
-        room.timeLeft--;
-        broadcastRoom(room, { type: 'timer', timeLeft: room.timeLeft });
+function startTurnTimer(match) {
+    clearInterval(match.timer);
+    match.timeLeft = 20;
+    broadcastMatch(match, { type: 'timer', timeLeft: match.timeLeft });
 
-        if (room.timeLeft <= 0) {
-            advanceTurn(room);
+    match.timer = setInterval(() => {
+        const activeMatch = rooms.get(match.id);
+        if (!activeMatch) {
+            clearInterval(match.timer);
+            return;
+        }
+        activeMatch.timeLeft -= 1;
+        broadcastMatch(activeMatch, { type: 'timer', timeLeft: activeMatch.timeLeft });
+
+        if (activeMatch.timeLeft <= 0) {
+            clearInterval(activeMatch.timer);
+            advanceTurn(activeMatch);
         }
     }, 1000);
 }
 
-function advanceTurn(room) {
-    if (room.finished) return;
+function advanceTurn(match) {
+    clearInterval(match.timer);
+    const nextRole = match.turn === 'p1' ? 'p2' : 'p1';
+    const nextPlayer = match.players[nextRole];
 
-    const nextRole = room.turn === 'p1' ? 'p2' : 'p1';
-    room.turn = nextRole;
-    room.isAnimating = false;
-    room.wind = randomWind();
-
-    const nextPlayer = room.players.find((p) => p.role === nextRole);
-    if (nextPlayer) {
-        nextPlayer.fuel = 100;
-        nextPlayer.healedThisTurn = false;
-        if (nextPlayer.iceCooldown > 0) nextPlayer.iceCooldown--;
-        if (nextPlayer.planeCooldown > 0) nextPlayer.planeCooldown--;
-        if (nextPlayer.invisibleTurns > 0) nextPlayer.invisibleTurns--;
+    if (nextPlayer.invisibleTurns > 0) {
+        nextPlayer.invisibleTurns -= 1;
+    }
+    if (nextPlayer.iceCooldown > 0) {
+        nextPlayer.iceCooldown -= 1;
+    }
+    if (nextPlayer.planeCooldown > 0) {
+        nextPlayer.planeCooldown -= 1;
     }
 
-    const crate = randomCrate();
+    nextPlayer.healedThisTurn = false;
+    nextPlayer.fuel = 100;
+    match.turn = nextRole;
+    match.wind = Math.floor(Math.random() * 11) - 5;
 
-    broadcastRoom(room, {
+    const crate = Math.random() < 0.45
+        ? {
+            id: Date.now() + Math.floor(Math.random() * 1000),
+            x: Math.floor(260 + Math.random() * 680),
+            kind: Math.random() < 0.5 ? 'heal' : 'energy'
+        }
+        : null;
+
+    broadcastMatch(match, {
         type: 'next_turn',
         turn: nextRole,
-        wind: room.wind,
+        wind: match.wind,
         crate,
         state: {
-            iceCooldown: nextPlayer ? nextPlayer.iceCooldown : 0,
-            planeCooldown: nextPlayer ? nextPlayer.planeCooldown : 0,
-            invisibleTurns: nextPlayer ? nextPlayer.invisibleTurns : 0
+            invisibleTurns: nextPlayer.invisibleTurns,
+            iceCooldown: nextPlayer.iceCooldown,
+            planeCooldown: nextPlayer.planeCooldown
+        },
+        combat: {
+            p1: { rage: match.players.p1.rage, powerArmed: match.players.p1.powerArmed },
+            p2: { rage: match.players.p2.rage, powerArmed: match.players.p2.powerArmed }
         }
     });
 
-    startTurnTimer(room);
+    startTurnTimer(match);
 }
 
-function startMatch(roomCode, p1Entry, p2Entry) {
-    const theme = THEMES[Math.floor(Math.random() * THEMES.length)];
-    const seed1 = Math.random() * Math.PI * 2;
-    const seed2 = Math.random() * Math.PI * 2;
-    const wind = randomWind();
-
-    const p1 = createInitialPlayerState(p1Entry.ws, 'p1', p1Entry.name);
-    const p2 = createInitialPlayerState(p2Entry.ws, 'p2', p2Entry.name);
-
-    const room = {
-        code: roomCode,
-        players: [p1, p2],
-        turn: 'p1',
-        wind,
-        isAnimating: false,
-        finished: false,
-        timeLeft: 20,
-        timerInterval: null
-    };
-
-    rooms.set(roomCode, room);
-    p1.ws.roomCode = roomCode;
-    p1.ws.role = 'p1';
-    p2.ws.roomCode = roomCode;
-    p2.ws.role = 'p2';
-
-    const matchPayload = {
-        type: 'match_start',
-        room: roomCode,
-        theme,
-        seed1,
-        seed2,
-        wind,
-        players: [
-            { role: 'p1', name: p1.name },
-            { role: 'p2', name: p2.name }
-        ]
-    };
-
-    sendJson(p1.ws, { ...matchPayload, yourRole: 'p1' });
-    sendJson(p2.ws, { ...matchPayload, yourRole: 'p2' });
-
-    startTurnTimer(room);
-}
-
-function cleanupClient(ws) {
+function cleanupSocket(ws) {
     if (quickMatchQueue && quickMatchQueue.ws === ws) {
         quickMatchQueue = null;
     }
 
-    const code = ws.roomCode;
-    if (!code || !rooms.has(code)) return;
+    for (const [roomId, room] of rooms.entries()) {
+        if (room.waitingOnly) {
+            if (room.host.ws === ws) {
+                rooms.delete(roomId);
+            }
+            continue;
+        }
 
-    const room = rooms.get(code);
-    clearInterval(room.timerInterval);
-    room.finished = true;
-
-    broadcastRoom(room, { type: 'opponent_left' }, ws);
-    rooms.delete(code);
+        const isP1 = room.players.p1.ws === ws;
+        const isP2 = room.players.p2.ws === ws;
+        if (isP1 || isP2) {
+            clearInterval(room.timer);
+            const other = isP1 ? room.players.p2.ws : room.players.p1.ws;
+            safeSend(other, { type: 'opponent_left' });
+            rooms.delete(roomId);
+        }
+    }
 }
 
 wss.on('connection', (ws) => {
     ws.on('message', (raw) => {
         let msg;
         try {
-            msg = JSON.parse(raw);
+            msg = JSON.parse(raw.toString());
         } catch {
             return;
         }
 
-        // 1. Hızlı Eşleşme
         if (msg.type === 'quick_match') {
-            cleanupClient(ws);
-            const playerName = (msg.name || 'Oyuncu').trim();
-
-            if (quickMatchQueue && quickMatchQueue.ws.readyState === 1 && quickMatchQueue.ws !== ws) {
-                const opponent = quickMatchQueue;
+            const name = (msg.name || '').trim() || 'Oyuncu';
+            if (quickMatchQueue && quickMatchQueue.ws !== ws && quickMatchQueue.ws.readyState === WebSocket.OPEN) {
+                const waiting = quickMatchQueue;
                 quickMatchQueue = null;
-                const roomCode = 'QM_' + Math.random().toString(36).substring(2, 7).toUpperCase();
-                startMatch(roomCode, opponent, { ws, name: playerName });
+                const roomId = `qm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                createMatch(roomId, waiting.ws, waiting.name, ws, name);
             } else {
-                quickMatchQueue = { ws, name: playerName };
-                sendJson(ws, { type: 'searching' });
+                quickMatchQueue = { ws, name };
+                safeSend(ws, { type: 'searching' });
             }
             return;
         }
 
-        // 2. Özel Davet Odası Kur / Katıl
-        if (msg.type === 'join_room') {
-            cleanupClient(ws);
-            const code = String(msg.room || '').trim().toUpperCase();
-            if (!code) {
-                return sendJson(ws, { type: 'error', message: 'Geçersiz oda kodu.' });
-            }
-
-            const playerName = (msg.name || 'Oyuncu').trim();
-            const existing = rooms.get(code);
-
-            if (!existing) {
-                const pendingRoom = {
-                    code,
-                    waitingPlayer: { ws, name: playerName },
-                    players: [],
-                    finished: false
-                };
-                rooms.set(code, pendingRoom);
-                ws.roomCode = code;
-                ws.role = 'p1';
-                sendJson(ws, { type: 'waiting_room', room: code, role: 'p1' });
-            } else if (existing.waitingPlayer && existing.waitingPlayer.ws.readyState === 1) {
-                const host = existing.waitingPlayer;
-                rooms.delete(code);
-                startMatch(code, host, { ws, name: playerName });
-            } else {
-                sendJson(ws, { type: 'error', message: 'Bu oda dolu veya sona ermiş.' });
-            }
-            return;
-        }
-
-        // 3. Arama İptal
         if (msg.type === 'cancel_search') {
-            cleanupClient(ws);
+            if (quickMatchQueue && quickMatchQueue.ws === ws) {
+                quickMatchQueue = null;
+            }
             return;
         }
 
-        // Oyun içi aksiyonlar için aktif odayı bul
-        const room = rooms.get(ws.roomCode);
-        if (!room || room.finished || !room.players.length) return;
+        if (msg.type === 'join_room') {
+            const code = String(msg.room || '').trim().toUpperCase();
+            const name = (msg.name || '').trim() || 'Oyuncu';
+            if (!code) {
+                safeSend(ws, { type: 'error', message: 'Geçersiz oda kodu.' });
+                return;
+            }
 
-        const sender = room.players.find((p) => p.ws === ws);
-        if (!sender) return;
+            const existing = rooms.get(code);
+            if (!existing) {
+                rooms.set(code, {
+                    id: code,
+                    waitingOnly: true,
+                    host: { ws, name }
+                });
+                ws.matchId = code;
+                ws.role = 'p1';
+                safeSend(ws, { type: 'waiting_room', room: code, role: 'p1' });
+            } else if (existing.waitingOnly && existing.host.ws !== ws && existing.host.ws.readyState === WebSocket.OPEN) {
+                rooms.delete(code);
+                createMatch(code, existing.host.ws, existing.host.name, ws, name);
+            } else {
+                safeSend(ws, { type: 'error', message: 'Bu davet odası şu an dolu veya kullanılamıyor.' });
+            }
+            return;
+        }
 
-        // 4. Hareket ve Açı Senkronizasyonu
+        const match = rooms.get(ws.matchId);
+        if (!match || match.waitingOnly) return;
+
+        const senderRole = ws.role;
+        const sender = match.players[senderRole];
+        const opponent = match.players[senderRole === 'p1' ? 'p2' : 'p1'];
+        if (!sender || !opponent) return;
+
         if (msg.type === 'sync_move') {
-            if (room.turn !== sender.role || room.isAnimating) return;
-            sender.fuel = Math.max(0, Math.min(100, Number(msg.fuel) || 0));
-            broadcastRoom(room, {
+            safeSend(opponent.ws, {
                 type: 'sync_move',
-                player: sender.role,
-                x: Number(msg.x),
-                angle: Number(msg.angle),
-                facing: msg.facing === -1 ? -1 : 1,
-                fuel: sender.fuel
-            }, ws);
-            return;
-        }
-
-        // 5. Görünmezlik (2 Tur)
-        if (msg.type === 'activate_stealth') {
-            if (room.turn !== sender.role || room.isAnimating) return;
-            if (sender.stealthUsedTotal || sender.invisibleTurns > 0) return;
-
+                player: senderRole,
+                x: msg.x,
+                angle: msg.angle,
+                facing: msg.facing,
+                fuel: msg.fuel
+            });
+        } else if (msg.type === 'activate_power') {
+            sender.rage = 0;
+            sender.powerArmed = true;
+            safeSend(opponent.ws, {
+                type: 'activate_power',
+                player: senderRole
+            });
+        } else if (msg.type === 'activate_stealth') {
+            if (sender.stealthUsedTotal) return;
             sender.stealthUsedTotal = true;
             sender.invisibleTurns = 2;
-
-            broadcastRoom(room, {
+            safeSend(opponent.ws, {
                 type: 'activate_stealth',
-                player: sender.role,
+                player: senderRole,
                 invisibleTurns: 2
-            }, ws);
-            return;
-        }
-
-        // 6. Can Basma (-50 Enerji ve o tur Kazıcı kilitli)
-        if (msg.type === 'use_heal') {
-            if (room.turn !== sender.role || room.isAnimating) return;
+            });
+        } else if (msg.type === 'use_heal') {
             if (sender.healUsedTotal || sender.fuel < 50 || sender.hp >= 100) return;
-
+            const gained = Math.min(25, 100 - sender.hp);
+            sender.hp += gained;
             sender.fuel = Math.max(0, sender.fuel - 50);
             sender.healUsedTotal = true;
             sender.healedThisTurn = true;
-            sender.hp = Math.min(100, sender.hp + 25);
-
-            broadcastRoom(room, {
+            safeSend(opponent.ws, {
                 type: 'use_heal',
-                player: sender.role,
+                player: senderRole,
                 hp: sender.hp,
                 fuel: sender.fuel
-            }, ws);
-            return;
-        }
-
-        // 7. Ateş Etme (Normal varsayılan, Kazıcı, Buz [3T], Uçak [3T])
-        if (msg.type === 'fire') {
-            if (room.turn !== sender.role || room.isAnimating) return;
-
-            let validAmmo = 'normal';
-            if (msg.ammo === 'digger' && !sender.healedThisTurn) {
-                validAmmo = 'digger';
-            } else if (msg.ammo === 'ice' && sender.iceCooldown === 0) {
-                validAmmo = 'ice';
+            });
+        } else if (msg.type === 'fire') {
+            clearInterval(match.timer);
+            const hasBoost = !!(msg.powerBoost || sender.powerArmed);
+            if (msg.ammo === 'ice' && sender.iceCooldown === 0) {
                 sender.iceCooldown = 3;
             }
-
-            let validPlane = false;
             if (msg.isPlane && sender.planeCooldown === 0) {
-                validPlane = true;
                 sender.planeCooldown = 3;
             }
+            sender.rage = Math.min(100, sender.rage + 14);
+            opponent.rage = Math.min(100, opponent.rage + 12);
+            sender.powerArmed = false;
 
-            room.isAnimating = true;
-            clearInterval(room.timerInterval);
-
-            const shotPower = Math.max(12, Math.min(100, Math.round(Number(msg.shotPower) || 50)));
-
-            broadcastRoom(room, {
+            safeSend(opponent.ws, {
                 type: 'fire',
-                shooter: sender.role,
-                shotPower,
-                ammo: validAmmo,
-                isPlane: validPlane
-            }, ws);
-            return;
-        }
-
-        // 8. Mermi Animasyonu Bitti -> Sıra Geçişi
-        if (msg.type === 'turn_resolved') {
-            if (room.turn !== sender.role || !room.isAnimating) return;
-            advanceTurn(room);
-            return;
-        }
-
-        // 9. Sandık Toplama
-        if (msg.type === 'crate_collected') {
-            const target = room.players.find((p) => p.role === msg.player);
-            if (target) {
-                if (msg.kind === 'heal') target.hp = Math.min(100, target.hp + 25);
-                else target.fuel = 100;
+                shooter: senderRole,
+                shotPower: msg.shotPower,
+                ammo: msg.ammo,
+                isPlane: !!msg.isPlane,
+                powerBoost: hasBoost
+            });
+        } else if (msg.type === 'turn_resolved') {
+            if (match.turn === senderRole) {
+                advanceTurn(match);
             }
-            broadcastRoom(room, {
+        } else if (msg.type === 'crate_collected') {
+            if (msg.kind === 'heal') {
+                sender.hp = Math.min(100, sender.hp + 25);
+            } else {
+                sender.fuel = 100;
+            }
+            safeSend(opponent.ws, {
                 type: 'crate_collected',
                 crateId: msg.crateId,
-                player: msg.player,
+                player: senderRole,
                 kind: msg.kind
-            }, ws);
-            return;
-        }
-
-        // 10. Maç Sonu
-        if (msg.type === 'match_end') {
-            clearInterval(room.timerInterval);
-            room.finished = true;
-            rooms.delete(room.code);
+            });
+        } else if (msg.type === 'match_end') {
+            clearInterval(match.timer);
+            rooms.delete(match.id);
         }
     });
 
-    ws.on('close', () => cleanupClient(ws));
-    ws.on('error', () => cleanupClient(ws));
+    ws.on('close', () => cleanupSocket(ws));
+    ws.on('error', () => cleanupSocket(ws));
 });
 
 server.listen(PORT, () => {
-    console.log(`STICK BLAST sunucusu http://localhost:${PORT} adresinde aktif.`);
+    console.log(`STICK BLAST server running on http://localhost:${PORT}`);
 });
