@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#090d16">
     <title>STICK BLAST</title>
     <style>
         :root {
@@ -42,14 +43,34 @@
             height: 100%;
         }
 
+        /* SAĞ ÜST UYGULAMAYI İNDİR BUTONU */
+        #pwa-install-btn {
+            position: fixed;
+            top: 8px;
+            right: 10px;
+            z-index: 120;
+            display: none;
+            align-items: center;
+            gap: 5px;
+            background: linear-gradient(135deg, #38bdf8, #0284c7);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 10px;
+            padding: 6px 10px;
+            font-size: 11px;
+            font-weight: 800;
+            box-shadow: 0 6px 18px rgba(2, 132, 199, 0.45);
+            cursor: pointer;
+        }
+
         /* 1. ÜST CAN & MENÜ BARI */
         #top-hud {
             flex-shrink: 0;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 6px;
-            padding: 7px 10px;
+            gap: 5px;
+            padding: 6px 8px;
             background: var(--panel-bg);
             border-bottom: 1px solid var(--panel-border);
             z-index: 20;
@@ -57,17 +78,17 @@
 
         .player-box {
             width: 35%;
-            max-width: 230px;
+            max-width: 225px;
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 3px;
         }
 
         .player-meta {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 11px;
+            font-size: 10.5px;
             font-weight: 800;
         }
 
@@ -81,7 +102,7 @@
         .hp-row {
             display: flex;
             align-items: center;
-            gap: 5px;
+            gap: 4px;
         }
 
         .hp-track {
@@ -106,8 +127,8 @@
             border: 1px solid rgba(52, 211, 153, 0.45);
             color: #6ee7b7;
             border-radius: 7px;
-            padding: 2px 6px;
-            font-size: 9.5px;
+            padding: 2px 5px;
+            font-size: 9px;
             font-weight: 900;
             cursor: pointer;
             white-space: nowrap;
@@ -122,13 +143,13 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 3px;
+            gap: 2px;
         }
 
         #turn-text {
-            font-size: 10px;
+            font-size: 9.5px;
             font-weight: 900;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
             color: var(--accent-blue);
             white-space: nowrap;
         }
@@ -139,7 +160,7 @@
         }
 
         .icon-btn {
-            background: rgba(255,255,255,0.06);
+            background: rgba(255,255,255,0.07);
             border: 1px solid var(--panel-border);
             color: #e2e8f0;
             border-radius: 8px;
@@ -165,91 +186,116 @@
 
         #env-pill {
             position: absolute;
-            top: 10px;
+            top: 8px;
             left: 50%;
             transform: translateX(-50%);
             background: var(--glass);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
             border: 1px solid rgba(255,255,255,0.16);
-            border-radius: 16px;
-            padding: 6px 14px;
+            border-radius: 14px;
+            padding: 5px 12px;
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
             box-shadow: 0 8px 24px rgba(0,0,0,0.4);
             pointer-events: none;
             z-index: 15;
         }
 
         #wind-display {
-            font-size: 15px;
+            font-size: 13.5px;
             font-weight: 900;
-            letter-spacing: 0.4px;
+            letter-spacing: 0.3px;
             color: #f8fafc;
             white-space: nowrap;
         }
 
         .env-divider {
             width: 1px;
-            height: 18px;
+            height: 16px;
             background: rgba(255,255,255,0.16);
         }
 
         #timer-display {
-            font-size: 13px;
+            font-size: 12.5px;
             font-weight: 900;
             color: var(--accent-gold);
             white-space: nowrap;
         }
 
-        /* 3. ALT KUMANDA PANELİ */
+        #timer-display.urgent {
+            color: #fb7185;
+            animation: urgentPulse 0.45s infinite alternate;
+        }
+
+        @keyframes urgentPulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.14); }
+        }
+
+        /* 3. ALT KUMANDA PANELİ (KOMPAKT) */
         #control-deck {
             flex-shrink: 0;
             background: var(--panel-bg);
             border-top: 1px solid var(--panel-border);
-            padding: 10px 12px 16px 12px;
+            padding: 7px 8px 10px 8px;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 7px;
         }
 
         .speed-ruler-box {
             display: flex;
             flex-direction: column;
-            gap: 3px;
+            gap: 2px;
         }
 
         .ruler-numbers {
             display: flex;
             justify-content: space-between;
             padding: 0 2px;
-            font-size: 9px;
+            font-size: 8.5px;
             font-weight: 800;
             color: rgba(226, 232, 240, 0.72);
             line-height: 1;
         }
 
         .ruler-numbers span:nth-child(even) {
-            font-size: 10px;
+            font-size: 9.5px;
             color: rgba(255, 255, 255, 0.88);
         }
 
         .power-wrapper {
             position: relative;
             width: 100%;
-            height: 24px;
+            height: 20px;
             background: #020617;
             border: 1px solid rgba(255,255,255,0.18);
-            border-radius: 10px;
+            border-radius: 9px;
             overflow: hidden;
         }
 
+        #ghost-power-fill {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            width: 0%;
+            background: rgba(255, 255, 255, 0.2);
+            border-right: 2px dashed rgba(255, 255, 255, 0.55);
+            display: none;
+            z-index: 2;
+            pointer-events: none;
+        }
+
         #power-fill {
+            position: relative;
             height: 100%;
             width: 0%;
             background: linear-gradient(90deg, #38bdf8, #fbbf24, #fb7185);
-            border-radius: 9px;
+            border-radius: 8px;
+            z-index: 3;
         }
 
         .ruler-ticks {
@@ -258,79 +304,73 @@
             display: flex;
             justify-content: space-between;
             pointer-events: none;
-            z-index: 2;
+            z-index: 4;
         }
 
         .ruler-tick {
             width: 1px;
             height: 100%;
-            background: rgba(255, 255, 255, 0.16);
+            background: rgba(255, 255, 255, 0.14);
         }
 
         .ruler-tick.major {
             width: 1.5px;
-            background: rgba(255, 255, 255, 0.28);
-        }
-
-        #prev-power-marker {
-            position: absolute;
-            top: 0;
-            bottom: 0;
-            width: 3px;
-            display: none;
-            background: rgba(255, 255, 255, 0.52);
-            z-index: 3;
+            background: rgba(255, 255, 255, 0.26);
         }
 
         #prev-power-badge {
             position: absolute;
             top: 2px;
             transform: translateX(-50%);
-            font-size: 8.5px;
+            font-size: 8px;
             font-weight: 800;
-            color: rgba(255, 255, 255, 0.55);
+            color: rgba(255, 255, 255, 0.65);
             display: none;
-            z-index: 4;
+            z-index: 5;
+            pointer-events: none;
         }
 
         .groups-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 8px;
+            gap: 6px;
         }
 
         .group-card {
             background: rgba(2, 6, 23, 0.58);
             border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 12px;
-            padding: 6px 7px;
+            border-radius: 10px;
+            padding: 5px 6px;
             display: flex;
             flex-direction: column;
-            gap: 5px;
+            gap: 4px;
         }
 
         .group-title {
-            font-size: 9.5px;
+            font-size: 8.5px;
             font-weight: 800;
-            letter-spacing: 0.6px;
+            letter-spacing: 0.5px;
             color: #94a3b8;
             text-transform: uppercase;
             padding-left: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .chip-row-2 {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 5px;
+            gap: 4px;
         }
 
         .chip {
             background: rgba(30, 41, 59, 0.92);
             border: 1px solid var(--panel-border);
             color: #e2e8f0;
-            padding: 7px 5px;
-            border-radius: 8px;
-            font-size: 10px;
+            padding: 5px 4px;
+            border-radius: 7px;
+            font-size: 9.5px;
             font-weight: 700;
             white-space: nowrap;
             overflow: hidden;
@@ -366,23 +406,24 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 8px;
-            padding-top: 2px;
+            gap: 5px;
+            width: 100%;
         }
 
         .dpad {
             display: grid;
-            grid-template-columns: repeat(3, 50px);
-            grid-template-rows: repeat(2, 45px);
-            gap: 5px;
+            grid-template-columns: repeat(3, 42px);
+            grid-template-rows: repeat(2, 38px);
+            gap: 4px;
+            flex-shrink: 0;
         }
 
         .pad-btn {
             background: #1e293b;
             border: 1px solid rgba(255,255,255,0.14);
             color: #f8fafc;
-            border-radius: 12px;
-            font-size: 16px;
+            border-radius: 10px;
+            font-size: 14px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -404,29 +445,50 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 3px;
+            gap: 2px;
+            flex-shrink: 0;
         }
 
         #angle-canvas {
-            width: 78px;
-            height: 78px;
+            width: 64px;
+            height: 64px;
             border-radius: 50%;
             background: radial-gradient(circle, #0f172a 60%, #020617 100%);
             border: 1.5px solid rgba(255,255,255,0.18);
-            box-shadow: inset 0 0 12px rgba(0,0,0,0.6);
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.6);
         }
 
         .dial-sub {
-            font-size: 10px;
+            font-size: 9px;
             font-weight: 800;
-            color: #94a3b8;
+            color: #cbd5e1;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .fuel-bar-track {
+            width: 66px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 99px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #fuel-bar-fill {
+            height: 100%;
+            width: 100%;
+            background: #34d399;
+            border-radius: 99px;
+            transition: width 0.12s linear, background-color 0.2s ease;
         }
 
         /* ATEŞ GRUBU: POWER BUTONU + KIZGINLIK HALKALI ATEŞ */
         .fire-cluster {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 5px;
             flex-shrink: 0;
         }
 
@@ -434,11 +496,11 @@
             background: rgba(251, 191, 36, 0.14);
             border: 1.5px solid rgba(251, 191, 36, 0.45);
             color: #fde68a;
-            border-radius: 14px;
-            padding: 10px 8px;
-            font-size: 10px;
+            border-radius: 11px;
+            padding: 7px 6px;
+            font-size: 9px;
             font-weight: 900;
-            line-height: 1.2;
+            line-height: 1.15;
             text-align: center;
             cursor: pointer;
             transition: transform 0.12s ease, background 0.2s ease;
@@ -466,13 +528,13 @@
 
         @keyframes powerPulse {
             0% { transform: scale(1); box-shadow: 0 0 5px rgba(251, 113, 133, 0.45); }
-            100% { transform: scale(1.07); box-shadow: 0 0 14px rgba(251, 113, 133, 0.95); }
+            100% { transform: scale(1.06); box-shadow: 0 0 13px rgba(251, 113, 133, 0.95); }
         }
 
         .fire-wrap {
             position: relative;
-            width: 102px;
-            height: 102px;
+            width: 82px;
+            height: 82px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -488,29 +550,29 @@
                 #f43f5e var(--rage-deg, 0deg),
                 rgba(255, 255, 255, 0.1) var(--rage-deg, 0deg) 360deg
             );
-            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6.5px));
-            mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6.5px));
+            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5.5px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5.5px));
             pointer-events: none;
         }
 
         #fire-btn {
             position: relative;
             z-index: 2;
-            width: 84px;
-            height: 84px;
+            width: 68px;
+            height: 68px;
             border-radius: 50%;
             background: linear-gradient(135deg, #f43f5e 0%, #be123c 100%);
-            border: 2.5px solid rgba(255, 255, 255, 0.32);
+            border: 2px solid rgba(255, 255, 255, 0.32);
             color: white;
             font-weight: 900;
-            font-size: 14px;
-            letter-spacing: 1.2px;
-            box-shadow: 0 6px 20px rgba(244, 63, 94, 0.45);
+            font-size: 12px;
+            letter-spacing: 0.8px;
+            box-shadow: 0 5px 16px rgba(244, 63, 94, 0.45);
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            line-height: 1.15;
+            line-height: 1.1;
             cursor: pointer;
         }
 
@@ -519,10 +581,54 @@
         }
 
         #rage-sub-label {
-            font-size: 8.5px;
+            font-size: 7.5px;
             font-weight: 800;
             color: #fde68a;
             margin-top: 2px;
+        }
+
+        /* ŞEFFAF AÇILIR OYUN MENÜSÜ */
+        .quick-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(9, 13, 22, 0.55);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            z-index: 95;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .quick-card {
+            position: relative;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 20px;
+            padding: 22px 20px 20px 20px;
+            width: 100%;
+            max-width: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            text-align: center;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+        }
+
+        .close-x-btn {
+            position: absolute;
+            top: 10px;
+            right: 12px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: #f8fafc;
+            width: 30px;
+            height: 30px;
+            border-radius: 9px;
+            font-size: 14px;
+            font-weight: 900;
+            cursor: pointer;
         }
 
         .overlay-modal {
@@ -579,8 +685,8 @@
         }
 
         .primary-btn {
-            padding: 13px 18px;
-            font-size: 13.5px;
+            padding: 12px 16px;
+            font-size: 13px;
             font-weight: 800;
             background: linear-gradient(135deg, #38bdf8, #0284c7);
             color: white;
@@ -590,8 +696,8 @@
         }
 
         .invite-btn {
-            padding: 13px 18px;
-            font-size: 13.5px;
+            padding: 12px 16px;
+            font-size: 13px;
             font-weight: 800;
             background: linear-gradient(135deg, #10b981, #059669);
             color: white;
@@ -601,8 +707,8 @@
         }
 
         .secondary-btn {
-            padding: 11px 16px;
-            font-size: 12.5px;
+            padding: 11px 14px;
+            font-size: 12px;
             font-weight: 700;
             background: rgba(255,255,255,0.07);
             color: #e2e8f0;
@@ -620,6 +726,8 @@
     </style>
 </head>
 <body>
+
+<button id="pwa-install-btn" onclick="triggerInstallPrompt()">📲 Uygulamayı İndir</button>
 
 <div id="app">
     <!-- 1. ÜST CAN & MENÜ BARI -->
@@ -639,7 +747,7 @@
             <div id="turn-text">HAZIR</div>
             <div class="sys-btns">
                 <button class="icon-btn" id="sound-btn" onclick="toggleSound()">🔊</button>
-                <button class="icon-btn" onclick="playSfx('ui_back'); openMenu()">☰</button>
+                <button class="icon-btn" onclick="playSfx('ui_primary'); toggleQuickMenu(true)">☰</button>
             </div>
         </div>
 
@@ -673,7 +781,7 @@
             </div>
             <div class="power-wrapper">
                 <div class="ruler-ticks" id="ruler-ticks"></div>
-                <div id="prev-power-marker"></div>
+                <div id="ghost-power-fill"></div>
                 <div id="prev-power-badge">ÖNCEKİ 0</div>
                 <div id="power-fill"></div>
             </div>
@@ -681,7 +789,7 @@
 
         <div class="groups-grid">
             <div class="group-card">
-                <div class="group-title">ÖZEL MÜHİMMAT (VARSAYILAN: NORMAL)</div>
+                <div class="group-title">ÖZEL MÜHİMMAT (NORMAL)</div>
                 <div class="chip-row-2">
                     <button class="chip" id="ammo-digger" onclick="toggleSpecialAmmo('digger')">⛏️ Kazıcı</button>
                     <button class="chip" id="ammo-ice" onclick="toggleSpecialAmmo('ice')">❄️ Buz (3T)</button>
@@ -706,8 +814,11 @@
             </div>
 
             <div class="angle-dial-box">
-                <canvas id="angle-canvas" width="164" height="164"></canvas>
-                <div class="dial-sub">ENERJİ: <span id="fuel-val" style="color:#34d399;">100%</span></div>
+                <canvas id="angle-canvas" width="128" height="128"></canvas>
+                <div class="dial-sub">ENERJİ <span id="fuel-val" style="color:#34d399;">100%</span></div>
+                <div class="fuel-bar-track">
+                    <div id="fuel-bar-fill"></div>
+                </div>
             </div>
 
             <div class="fire-cluster">
@@ -722,6 +833,17 @@
                     </button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- ŞEFFAF AÇILIR OYUN MENÜSÜ -->
+    <div class="quick-modal" id="quick-menu-modal">
+        <div class="quick-card">
+            <button class="close-x-btn" onclick="playSfx('ui_back'); toggleQuickMenu(false)">✕</button>
+            <h2 style="margin:0; font-size:17px; font-weight:900; color:#38bdf8;">OYUN MENÜSÜ</h2>
+            <p style="margin:0; font-size:12px; color:#cbd5e1;">Oyun arka planda duraklatılmadan devam eder.</p>
+            <button class="primary-btn" onclick="playSfx('ui_primary'); toggleQuickMenu(false)">▶ Oyuna Devam Et</button>
+            <button class="secondary-btn" onclick="playSfx('ui_back'); exitToMainMenu()">🏠 Ana Menüye Dön</button>
         </div>
     </div>
 
@@ -750,12 +872,70 @@
         <div class="modal-card">
             <h1 id="modal-title">ZAFER</h1>
             <p id="modal-sub" style="margin:0; color:#94a3b8; font-size:13px;"></p>
-            <button class="primary-btn" onclick="playSfx('ui_primary'); openMenu()">ANA MENÜYE DÖN</button>
+            <button class="primary-btn" onclick="playSfx('ui_primary'); exitToMainMenu()">ANA MENÜYE DÖN</button>
         </div>
     </div>
 </div>
 
 <script>
+let deferredPrompt = null;
+const PWA_STORAGE_KEY = 'stick_blast_pwa_installed_v1';
+
+function isStandaloneMode() {
+    return window.matchMedia('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true ||
+        localStorage.getItem(PWA_STORAGE_KEY) === 'true';
+}
+
+function syncInstallButtonVisibility() {
+    const btn = document.getElementById('pwa-install-btn');
+    if (!btn) return;
+    if (isStandaloneMode()) {
+        btn.style.display = 'none';
+    } else {
+        btn.style.display = 'flex';
+    }
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    syncInstallButtonVisibility();
+});
+
+window.addEventListener('appinstalled', () => {
+    localStorage.setItem(PWA_STORAGE_KEY, 'true');
+    deferredPrompt = null;
+    syncInstallButtonVisibility();
+});
+
+function triggerInstallPrompt() {
+    playSfx('ui_invite');
+    if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then((choiceResult) => {
+            if (choiceResult.outcome === 'accepted') {
+                localStorage.setItem(PWA_STORAGE_KEY, 'true');
+            }
+            deferredPrompt = null;
+            syncInstallButtonVisibility();
+        });
+    } else {
+        alert('Tarayıcı menüsünden "Ana ekrana ekle" veya "Uygulamayı yükle" seçeneğini kullanabilirsin.');
+    }
+}
+
+function toggleQuickMenu(show) {
+    const qm = document.getElementById('quick-menu-modal');
+    if (!qm) return;
+    qm.style.display = show ? 'flex' : 'none';
+}
+
+function exitToMainMenu() {
+    toggleQuickMenu(false);
+    openMenu();
+}
+
 (function buildRulerTicks() {
     const ticksEl = document.getElementById('ruler-ticks');
     for (let i = 0; i <= 20; i++) {
@@ -808,6 +988,7 @@ const urlParams = new URLSearchParams(window.location.search);
 const invitedRoomCode = urlParams.get('room');
 
 window.addEventListener('DOMContentLoaded', () => {
+    syncInstallButtonVisibility();
     const savedNick = localStorage.getItem('stick_nick');
     if (savedNick) document.getElementById('nick-input').value = savedNick;
 
@@ -819,6 +1000,7 @@ window.addEventListener('DOMContentLoaded', () => {
         `;
     }
     drawAngleDial(45, 1, null);
+    updateFuelUI(100);
     updateRageAndPowerUI();
 });
 
@@ -834,11 +1016,37 @@ function clearInviteParam() {
     location.reload();
 }
 
+function updateFuelUI(fuelValue) {
+    const pct = Math.max(0, Math.min(100, Math.floor(fuelValue)));
+    const valEl = document.getElementById('fuel-val');
+    const barEl = document.getElementById('fuel-bar-fill');
+    valEl.innerText = pct + '%';
+    barEl.style.width = pct + '%';
+
+    let color = '#34d399';
+    if (pct <= 25) color = '#ef4444';
+    else if (pct <= 60) color = '#fbbf24';
+
+    valEl.style.color = color;
+    barEl.style.backgroundColor = color;
+}
+
+function updateTimerDisplayUI(sec) {
+    const timerEl = document.getElementById('timer-display');
+    timerEl.innerText = `${sec}s`;
+    if (!gameOver && sec > 0 && sec <= 5) {
+        timerEl.classList.add('urgent');
+        playSfx('countdown_tick', (6 - sec) / 5);
+    } else {
+        timerEl.classList.remove('urgent');
+    }
+}
+
 function drawAngleDial(angleDeg, facing, prevAngleDeg) {
     const size = angleCanvas.width;
     const cx = size / 2;
     const cy = size / 2;
-    const r = 68;
+    const r = 54;
 
     actx.clearRect(0, 0, size, size);
 
@@ -848,24 +1056,18 @@ function drawAngleDial(angleDeg, facing, prevAngleDeg) {
     actx.arc(cx, cy, r, 0, Math.PI * 2);
     actx.stroke();
 
-    actx.strokeStyle = 'rgba(255,255,255,0.06)';
+    actx.strokeStyle = 'rgba(255,255,255,0.12)';
     actx.lineWidth = 1;
     actx.beginPath();
-    actx.arc(cx, cy, r * 0.68, 0, Math.PI * 2);
+    actx.moveTo(cx - r + 5, cy);
+    actx.lineTo(cx + r - 5, cy);
     actx.stroke();
 
-    actx.strokeStyle = 'rgba(255,255,255,0.12)';
-    actx.beginPath();
-    actx.moveTo(cx - r + 6, cy);
-    actx.lineTo(cx + r - 6, cy);
-    actx.stroke();
-
-    for (let deg = 0; deg < 360; deg += 15) {
+    for (let deg = 0; deg < 360; deg += 30) {
         const rad = (deg * Math.PI) / 180;
-        const isMajor = deg % 45 === 0;
-        const innerR = isMajor ? r - 11 : r - 6;
-        actx.strokeStyle = isMajor ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.15)';
-        actx.lineWidth = isMajor ? 1.8 : 1;
+        const innerR = r - 7;
+        actx.strokeStyle = 'rgba(255,255,255,0.28)';
+        actx.lineWidth = 1.4;
         actx.beginPath();
         actx.moveTo(cx + Math.cos(rad) * innerR, cy - Math.sin(rad) * innerR);
         actx.lineTo(cx + Math.cos(rad) * (r - 1), cy - Math.sin(rad) * (r - 1));
@@ -875,33 +1077,28 @@ function drawAngleDial(angleDeg, facing, prevAngleDeg) {
     if (prevAngleDeg !== null && prevAngleDeg !== undefined) {
         const pDrawDeg = facing === 1 ? prevAngleDeg : (180 - prevAngleDeg);
         const pRad = (pDrawDeg * Math.PI) / 180;
-        const gx = cx + Math.cos(pRad) * (r - 8);
-        const gy = cy - Math.sin(pRad) * (r - 8);
+        const gx = cx + Math.cos(pRad) * (r - 6);
+        const gy = cy - Math.sin(pRad) * (r - 6);
 
         actx.save();
         actx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
         actx.setLineDash([3, 3]);
-        actx.lineWidth = 2;
+        actx.lineWidth = 1.6;
         actx.beginPath();
         actx.moveTo(cx, cy);
         actx.lineTo(gx, gy);
         actx.stroke();
         actx.setLineDash([]);
-
-        actx.fillStyle = 'rgba(255, 255, 255, 0.34)';
-        actx.beginPath();
-        actx.arc(gx, gy, 4, 0, Math.PI * 2);
-        actx.fill();
         actx.restore();
     }
 
     const drawDeg = facing === 1 ? angleDeg : (180 - angleDeg);
     const rad = (drawDeg * Math.PI) / 180;
-    const tipX = cx + Math.cos(rad) * (r - 6);
-    const tipY = cy - Math.sin(rad) * (r - 6);
+    const tipX = cx + Math.cos(rad) * (r - 5);
+    const tipY = cy - Math.sin(rad) * (r - 5);
 
     actx.strokeStyle = '#38bdf8';
-    actx.lineWidth = 3;
+    actx.lineWidth = 2.6;
     actx.lineCap = 'round';
     actx.beginPath();
     actx.moveTo(cx, cy);
@@ -910,18 +1107,13 @@ function drawAngleDial(angleDeg, facing, prevAngleDeg) {
 
     actx.fillStyle = '#fbbf24';
     actx.beginPath();
-    actx.arc(tipX, tipY, 4.5, 0, Math.PI * 2);
+    actx.arc(tipX, tipY, 4, 0, Math.PI * 2);
     actx.fill();
 
-    actx.fillStyle = '#ffffff';
-    actx.beginPath();
-    actx.arc(cx, cy, 3.5, 0, Math.PI * 2);
-    actx.fill();
-
-    actx.font = '900 18px Inter, sans-serif';
+    actx.font = '900 15px Inter, sans-serif';
     actx.fillStyle = '#f8fafc';
     actx.textAlign = 'center';
-    actx.fillText(`${angleDeg}°`, cx, cy + 28);
+    actx.fillText(`${angleDeg}°`, cx, cy + 23);
 }
 
 let soundEnabled = true;
@@ -929,6 +1121,7 @@ const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
 let lastStepSoundTime = 0;
 let lastChargeSoundTime = 0;
+let lastFlightSoundTime = 0;
 
 function initAudio() {
     if (!audioCtx) audioCtx = new AudioCtx();
@@ -943,7 +1136,7 @@ function toggleSound() {
     if (soundEnabled) playSfx('sound_on');
 }
 
-function playSfx(kind, chargeRatio = 0) {
+function playSfx(kind, ratioParam = 0) {
     if (!soundEnabled) return;
     initAudio();
     if (!audioCtx) return;
@@ -955,8 +1148,74 @@ function playSfx(kind, chargeRatio = 0) {
     gain.connect(audioCtx.destination);
 
     switch (kind) {
+        case 'walk_step': {
+            osc.type = 'triangle';
+            const pitch = 135 + Math.random() * 25;
+            osc.frequency.setValueAtTime(pitch, now);
+            osc.frequency.exponentialRampToValueAtTime(68, now + 0.065);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+            osc.start(now); osc.stop(now + 0.07);
+            break;
+        }
+
+        case 'flight_whistle': {
+            const r = Math.max(0.1, Math.min(1.5, ratioParam));
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(420 + r * 260, now);
+            osc.frequency.exponentialRampToValueAtTime(290 + r * 140, now + 0.075);
+            gain.gain.setValueAtTime(0.055, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            osc.start(now); osc.stop(now + 0.08);
+            break;
+        }
+
+        case 'power_burst': {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(160, now);
+            osc.frequency.exponentialRampToValueAtTime(1180, now + 0.16);
+            osc.frequency.exponentialRampToValueAtTime(220, now + 0.34);
+            gain.gain.setValueAtTime(0.28, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc.start(now); osc.stop(now + 0.35);
+            break;
+        }
+
+        case 'dig_impact': {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(260, now);
+            osc.frequency.exponentialRampToValueAtTime(95, now + 0.11);
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.start(now); osc.stop(now + 0.12);
+
+            const osc2 = audioCtx.createOscillator();
+            const gain2 = audioCtx.createGain();
+            osc2.connect(gain2);
+            gain2.connect(audioCtx.destination);
+            osc2.type = 'sawtooth';
+            osc2.frequency.setValueAtTime(175, now + 0.09);
+            osc2.frequency.exponentialRampToValueAtTime(62, now + 0.24);
+            gain2.gain.setValueAtTime(0.2, now + 0.09);
+            gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+            osc2.start(now + 0.09); osc2.stop(now + 0.25);
+            break;
+        }
+
+        case 'countdown_tick': {
+            const r = Math.max(0, Math.min(1, ratioParam));
+            const freq = 660 + r * 360;
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.exponentialRampToValueAtTime(freq * 1.15, now + 0.09);
+            gain.gain.setValueAtTime(0.14 + r * 0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            osc.start(now); osc.stop(now + 0.11);
+            break;
+        }
+
         case 'charge_tick': {
-            const clamped = Math.max(0, Math.min(1, chargeRatio));
+            const clamped = Math.max(0, Math.min(1, ratioParam));
             const startFreq = 180 + clamped * 560;
             const endFreq = 240 + clamped * 680;
             osc.type = 'sawtooth';
@@ -1116,8 +1375,12 @@ function playSfx(kind, chargeRatio = 0) {
     }
 }
 
-function playExplosionSound() {
+function playExplosionSound(isDigger = false) {
     if (!soundEnabled) return;
+    if (isDigger) {
+        playSfx('dig_impact');
+        return;
+    }
     initAudio();
     if (!audioCtx) return;
 
@@ -1157,6 +1420,8 @@ function buildTerrain(seed1 = Math.random() * Math.PI * 2, seed2 = Math.random()
 
 let particles = [];
 let floatingTexts = [];
+let damageBubbles = [];
+let powerBursts = [];
 let projectiles = [];
 let crates = [];
 
@@ -1166,6 +1431,35 @@ function spawnParticles(x, y, color, count = 24) {
         const speed = Math.random() * 5 + 1.5;
         particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 1.5, r: Math.random() * 3.5 + 1.5, color, life: 1 });
     }
+}
+
+function spawnPowerBurst(x, y) {
+    powerBursts.push({ x, y, radius: 10, maxRadius: 118, alpha: 1 });
+    for (let i = 0; i < 42; i++) {
+        const angle = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.15;
+        const speed = 3.5 + Math.random() * 6.5;
+        particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            r: Math.random() * 4 + 2,
+            color: i % 2 === 0 ? '#fbbf24' : '#f43f5e',
+            life: 1.15
+        });
+    }
+}
+
+function addDamageBubble(x, y, dmg, isCritical = false) {
+    damageBubbles.push({
+        x,
+        y,
+        dmg,
+        isCritical,
+        scale: 0.25,
+        vy: -1.4,
+        life: 1.15
+    });
 }
 
 function addFloatingText(x, y, text, color) {
@@ -1371,6 +1665,13 @@ class Shell {
         this.vy += GRAVITY;
         this.x += this.vx;
         this.y += this.vy;
+
+        const now = performance.now();
+        if (now - lastFlightSoundTime > 85) {
+            lastFlightSoundTime = now;
+            const spd = Math.hypot(this.vx, this.vy);
+            playSfx('flight_whistle', spd / 22);
+        }
     }
 
     draw() {
@@ -1445,12 +1746,14 @@ function activatePowerBoost() {
 
     rage[ctrlId] = 0;
     powerArmed[ctrlId] = true;
-    playSfx('power_on');
+    playSfx('power_burst');
+    shakeTime = 10;
+    shakeIntensity = 6;
 
     const unit = ctrlId === 'p1' ? p1 : p2;
     if (unit && !isHiddenFromMe(unit)) {
-        spawnParticles(unit.x, unit.y - 28, '#fbbf24', 24);
-        addFloatingText(unit.x, unit.y - 66, '⚡ POWER +50%!', '#fbbf24');
+        spawnPowerBurst(unit.x, unit.y - 28);
+        addFloatingText(unit.x, unit.y - 72, '⚡ POWER +50%!', '#fbbf24');
     }
 
     sendNet({ type: 'activate_power', player: ctrlId });
@@ -1462,13 +1765,17 @@ function detonate(shell) {
     const { x, y, ammoType, ownerId, hasPowerBoost } = shell;
     const mult = hasPowerBoost ? 1.5 : 1.0;
 
-    playExplosionSound();
+    playExplosionSound(ammoType === 'digger');
     shakeTime = hasPowerBoost ? 18 : 13;
     shakeIntensity = (ammoType === 'digger' ? 9 : 6) * mult;
 
     const radius = ammoType === 'digger' ? 86 : (ammoType === 'ice' ? 48 : 52);
     const pColor = hasPowerBoost ? '#f43f5e' : (ammoType === 'digger' ? '#c084fc' : (ammoType === 'ice' ? '#38bdf8' : '#fbbf24'));
-    spawnParticles(x, y, pColor, hasPowerBoost ? 36 : 26);
+    if (hasPowerBoost) {
+        spawnPowerBurst(x, y);
+    } else {
+        spawnParticles(x, y, pColor, ammoType === 'digger' ? 32 : 26);
+    }
 
     for (let i = Math.floor(x - radius); i <= Math.floor(x + radius); i++) {
         if (i >= 0 && i < W) {
@@ -1495,7 +1802,8 @@ function detonate(shell) {
                     hitAnyTarget = true;
                     unit.hp = Math.max(0, unit.hp - dmg);
                     addRage(unit.id, Math.max(12, Math.round(dmg * 0.9)));
-                    addFloatingText(unit.x, unit.y - 64, hasPowerBoost ? `-${dmg} ⚡` : `-${dmg}`, hasPowerBoost ? '#fbbf24' : '#fb7185');
+                    const isCrit = hasPowerBoost || dmg >= 28;
+                    addDamageBubble(unit.x, unit.y - 68, dmg, isCrit);
                     syncUI();
                 }
             }
@@ -1521,6 +1829,7 @@ function openMenu() {
     if (socket) { socket.close(); socket = null; }
     clearInterval(localTimerInterval);
     gameOver = true;
+    document.getElementById('timer-display').classList.remove('urgent');
     document.getElementById('gameover-modal').style.display = 'none';
     document.getElementById('menu-modal').style.display = 'flex';
     document.getElementById('main-buttons').style.display = 'flex';
@@ -1612,7 +1921,7 @@ function connectSocket(onOpenCallback) {
             document.getElementById('menu-modal').style.display = 'none';
             setupMatch(msg.theme, msg.seed1, msg.seed2, msg.wind, p1Data.name, p2Data.name);
         } else if (msg.type === 'timer') {
-            document.getElementById('timer-display').innerText = `${msg.timeLeft}s`;
+            updateTimerDisplayUI(msg.timeLeft);
         } else if (msg.type === 'sync_move') {
             const target = msg.player === 'p1' ? p1 : p2;
             target.x = msg.x;
@@ -1634,11 +1943,11 @@ function connectSocket(onOpenCallback) {
             const who = msg.player;
             rage[who] = 0;
             powerArmed[who] = true;
-            playSfx('power_on');
+            playSfx('power_burst');
             const unit = who === 'p1' ? p1 : p2;
             if (unit && !isHiddenFromMe(unit)) {
-                spawnParticles(unit.x, unit.y - 28, '#fbbf24', 24);
-                addFloatingText(unit.x, unit.y - 66, '⚡ POWER +50%!', '#fbbf24');
+                spawnPowerBurst(unit.x, unit.y - 28);
+                addFloatingText(unit.x, unit.y - 72, '⚡ POWER +50%!', '#fbbf24');
             }
             updateRageAndPowerUI();
             syncUI();
@@ -1664,7 +1973,7 @@ function connectSocket(onOpenCallback) {
             }
             launchShot(msg.shooter, msg.shotPower, msg.ammo, msg.isPlane);
         } else if (msg.type === 'next_turn') {
-            applyTurnTransition(msg.turn, msg.wind, msg.crate, msg.state);
+            applyTurnTransition(msg.turn, msg.wind, msg.crate, msg.state, msg.combat);
         } else if (msg.type === 'crate_collected') {
             crates = crates.filter(c => c.id !== msg.crateId);
             const u = msg.player === 'p1' ? p1 : p2;
@@ -1828,10 +2137,13 @@ function setupMatch(themeKey, seed1, seed2, initialWind, name1, name2) {
     document.getElementById('heal-p2').style.display = gameMode === 'local2p' ? 'inline-block' : 'none';
     document.getElementById('heal-p1').disabled = false;
     document.getElementById('heal-p2').disabled = false;
+    toggleQuickMenu(false);
 
     projectiles = [];
     particles = [];
     floatingTexts = [];
+    damageBubbles = [];
+    powerBursts = [];
     crates = [];
     lastShotPower = { p1: null, p2: null };
     lastShotAngle = { p1: null, p2: null };
@@ -1879,11 +2191,11 @@ function startLocalTimerIfNeeded() {
     clearInterval(localTimerInterval);
     if (gameMode === 'online') return;
     turnTimer = 20;
-    document.getElementById('timer-display').innerText = '20s';
+    updateTimerDisplayUI(turnTimer);
     localTimerInterval = setInterval(() => {
         if (gameOver || turn === 'animating') return;
         turnTimer--;
-        document.getElementById('timer-display').innerText = `${turnTimer}s`;
+        updateTimerDisplayUI(turnTimer);
         if (turnTimer <= 0) {
             const next = turn === 'p1' ? 'p2' : 'p1';
             const crate = Math.random() < 0.45 ? { id: Date.now(), x: Math.floor(260 + Math.random() * 680), kind: Math.random() < 0.5 ? 'heal' : 'energy' } : null;
@@ -1906,11 +2218,11 @@ function bindControl(id, key) {
             const active = getActiveUnit();
             if (key === 'left') {
                 active.facing = -1;
-                playSfx('move_step');
+                playSfx('walk_step');
                 syncUI();
             } else if (key === 'right') {
                 active.facing = 1;
-                playSfx('move_step');
+                playSfx('walk_step');
                 syncUI();
             } else if (key === 'up' || key === 'down') {
                 playSfx('angle_tick');
@@ -1997,19 +2309,20 @@ window.addEventListener('keyup', (e) => {
 });
 
 function updateGhostMarker(shooterId) {
-    const marker = document.getElementById('prev-power-marker');
+    const ghostFill = document.getElementById('ghost-power-fill');
     const badge = document.getElementById('prev-power-badge');
     const prevVal = lastShotPower[shooterId];
     if (prevVal === null || prevVal === undefined) {
-        marker.style.display = 'none';
+        ghostFill.style.display = 'none';
         badge.style.display = 'none';
         return;
     }
-    marker.style.display = 'block';
-    marker.style.left = prevVal + '%';
+    const clamped = Math.max(0, Math.min(100, prevVal));
+    ghostFill.style.display = 'block';
+    ghostFill.style.width = clamped + '%';
     badge.style.display = 'block';
-    badge.style.left = Math.max(8, Math.min(92, prevVal)) + '%';
-    badge.innerText = `ÖNCEKİ ${prevVal}`;
+    badge.style.left = Math.max(8, Math.min(92, clamped)) + '%';
+    badge.innerText = `ÖNCEKİ ${clamped}`;
 }
 
 function launchShot(shooterId, shotPower, ammo = 'normal', isPlane = false, hasPowerBoost = false) {
@@ -2025,13 +2338,26 @@ function launchShot(shooterId, shotPower, ammo = 'normal', isPlane = false, hasP
     syncUI();
 
     turn = 'animating';
-    if (boost) playSfx('power_on');
-    else if (isPlane) playSfx('fire_plane');
-    else if (ammo === 'digger') playSfx('fire_digger');
-    else if (ammo === 'ice') playSfx('fire_ice');
-    else playSfx('fire_normal');
-
     const muzzle = shooter.getMuzzle();
+
+    if (boost) {
+        playSfx('power_burst');
+        shakeTime = 14;
+        shakeIntensity = 8;
+        if (!isHiddenFromMe(shooter)) {
+            spawnPowerBurst(muzzle.x, muzzle.y);
+        }
+    } else if (isPlane) {
+        playSfx('fire_plane');
+    } else if (ammo === 'digger') {
+        playSfx('fire_digger');
+    } else if (ammo === 'ice') {
+        playSfx('fire_ice');
+    } else {
+        playSfx('fire_normal');
+    }
+
+    lastFlightSoundTime = performance.now();
     projectiles.push(new Shell(muzzle.x, muzzle.y, muzzle.angle, shotPower, ammo, shooterId, isPlane, boost));
 }
 
@@ -2072,11 +2398,18 @@ function onProjectilesFinished() {
     }
 }
 
-function applyTurnTransition(nextPlayer, newWind, crateData, serverState = null) {
+function applyTurnTransition(nextPlayer, newWind, crateData, serverState = null, combatData = null) {
     if (gameOver) return;
     wind = newWind;
     updateWindUI();
     if (crateData) crates.push({ id: crateData.id, x: crateData.x, y: 40, kind: crateData.kind });
+
+    if (combatData && combatData.p1 && combatData.p2) {
+        rage.p1 = combatData.p1.rage;
+        rage.p2 = combatData.p2.rage;
+        powerArmed.p1 = !!combatData.p1.powerArmed;
+        powerArmed.p2 = !!combatData.p2.powerArmed;
+    }
 
     const unit = nextPlayer === 'p1' ? p1 : p2;
     if (serverState && typeof serverState.invisibleTurns === 'number') {
@@ -2127,13 +2460,14 @@ function syncUI() {
     document.getElementById('p2-hp-fill').style.width = p2.hp + '%';
 
     const viewUnit = gameMode === 'online' ? (onlineRole === 'p1' ? p1 : p2) : (turn === 'p2' && gameMode === 'local2p' ? p2 : p1);
-    document.getElementById('fuel-val').innerText = Math.floor(viewUnit.fuel) + '%';
+    updateFuelUI(viewUnit.fuel);
     drawAngleDial(viewUnit.angle, viewUnit.facing, lastShotAngle[viewUnit.id]);
     updateRageAndPowerUI();
 
     if ((p1.hp <= 0 || p2.hp <= 0) && !gameOver) {
         gameOver = true;
         clearInterval(localTimerInterval);
+        document.getElementById('timer-display').classList.remove('urgent');
         if (gameMode === 'online') sendNet({ type: 'match_end' });
 
         const p1Won = p1.hp > 0;
@@ -2196,7 +2530,7 @@ function loop() {
                 active.fuel = Math.max(0, active.fuel - 1.45);
                 active.isMoving = true;
                 moved = true;
-                if (now - lastStepSoundTime > 160) { lastStepSoundTime = now; playSfx('move_step'); }
+                if (now - lastStepSoundTime > 175) { lastStepSoundTime = now; playSfx('walk_step'); }
             }
         }
         if (keys.right) {
@@ -2206,7 +2540,7 @@ function loop() {
                 active.fuel = Math.max(0, active.fuel - 1.45);
                 active.isMoving = true;
                 moved = true;
-                if (now - lastStepSoundTime > 160) { lastStepSoundTime = now; playSfx('move_step'); }
+                if (now - lastStepSoundTime > 175) { lastStepSoundTime = now; playSfx('walk_step'); }
             }
         }
         if (keys.up && active.angle < 85) {
@@ -2293,6 +2627,34 @@ function loop() {
     p1.draw();
     p2.draw();
 
+    for (let i = powerBursts.length - 1; i >= 0; i--) {
+        const pb = powerBursts[i];
+        pb.radius += (pb.maxRadius - pb.radius) * 0.22 + 4;
+        pb.alpha -= 0.045;
+        if (pb.alpha <= 0) {
+            powerBursts.splice(i, 1);
+            continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pb.alpha);
+        const grad = ctx.createRadialGradient(pb.x, pb.y, 4, pb.x, pb.y, pb.radius);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.45, '#fbbf24');
+        grad.addColorStop(0.8, '#f43f5e');
+        grad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(pb.x, pb.y, pb.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(pb.x, pb.y, pb.radius * 0.85, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
     if (projectiles.length > 0) {
         for (let i = projectiles.length - 1; i >= 0; i--) {
             const p = projectiles[i];
@@ -2333,6 +2695,43 @@ function loop() {
         ctx.fill();
         ctx.globalAlpha = 1;
         if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = damageBubbles.length - 1; i >= 0; i--) {
+        const db = damageBubbles[i];
+        db.scale += (1 - db.scale) * 0.35;
+        db.y += db.vy;
+        db.vy *= 0.94;
+        db.life -= 0.018;
+        if (db.life <= 0) {
+            damageBubbles.splice(i, 1);
+            continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, Math.max(0, db.life * 1.1));
+        ctx.translate(db.x, db.y);
+        ctx.scale(db.scale, db.scale);
+
+        const label = db.isCritical ? `KRİTİK! -${db.dmg}` : `-${db.dmg}`;
+        ctx.font = db.isCritical ? '900 16px Inter, sans-serif' : '800 15px Inter, sans-serif';
+        const textW = ctx.measureText(label).width;
+        const boxW = Math.max(52, textW + 22);
+        const boxH = db.isCritical ? 30 : 26;
+
+        ctx.fillStyle = db.isCritical ? '#dc2626' : 'rgba(15, 23, 42, 0.92)';
+        ctx.strokeStyle = db.isCritical ? '#fca5a5' : '#fb7185';
+        ctx.lineWidth = db.isCritical ? 2.5 : 1.8;
+        ctx.beginPath();
+        ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 99);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, 0, 1);
+        ctx.restore();
     }
 
     for (let i = floatingTexts.length - 1; i >= 0; i--) {
