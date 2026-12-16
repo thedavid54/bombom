@@ -1,6 +1,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const WebSocket = require('ws');
 
 const PORT = process.env.PORT || 3000;
@@ -23,6 +24,7 @@ const server = http.createServer((req, res) => {
         '.js': 'application/javascript; charset=utf-8',
         '.css': 'text/css; charset=utf-8',
         '.json': 'application/json; charset=utf-8',
+        '.webmanifest': 'application/manifest+json; charset=utf-8',
         '.png': 'image/png',
         '.svg': 'image/svg+xml'
     };
@@ -40,6 +42,8 @@ function createPlayerState(ws, role, name) {
     return {
         ws,
         role,
+        token: crypto.randomBytes(12).toString('hex'),
+        disconnectTimer: null,
         name: name || (role === 'p1' ? 'Oyuncu 1' : 'Oyuncu 2'),
         hp: 100,
         fuel: 100,
@@ -122,6 +126,7 @@ function createMatch(roomId, p1Socket, p1Name, p2Socket, p2Name) {
         type: 'match_start',
         roomId,
         yourRole: 'p1',
+        reconnectToken: p1.token,
         theme: match.theme,
         seed1: match.seed1,
         seed2: match.seed2,
@@ -133,6 +138,7 @@ function createMatch(roomId, p1Socket, p1Name, p2Socket, p2Name) {
         type: 'match_start',
         roomId,
         yourRole: 'p2',
+        reconnectToken: p2.token,
         theme: match.theme,
         seed1: match.seed1,
         seed2: match.seed2,
@@ -238,10 +244,20 @@ function cleanupSocket(ws) {
         const isP1 = room.players.p1.ws === ws;
         const isP2 = room.players.p2.ws === ws;
         if (isP1 || isP2) {
-            clearInterval(room.timer);
-            const other = isP1 ? room.players.p2.ws : room.players.p1.ws;
-            safeSend(other, { type: 'opponent_left' });
-            rooms.delete(roomId);
+            const droppedPlayer = isP1 ? room.players.p1 : room.players.p2;
+            const otherPlayer = isP1 ? room.players.p2 : room.players.p1;
+            safeSend(otherPlayer.ws, { type: 'opponent_reconnecting' });
+
+            clearTimeout(droppedPlayer.disconnectTimer);
+            droppedPlayer.disconnectTimer = setTimeout(() => {
+                const stillRoom = rooms.get(roomId);
+                if (!stillRoom) return;
+                if (droppedPlayer.ws === ws || droppedPlayer.ws.readyState !== WebSocket.OPEN) {
+                    clearInterval(stillRoom.timer);
+                    safeSend(otherPlayer.ws, { type: 'opponent_left' });
+                    rooms.delete(roomId);
+                }
+            }, 8000);
         }
     }
 }
@@ -252,6 +268,29 @@ wss.on('connection', (ws) => {
         try {
             msg = JSON.parse(raw.toString());
         } catch {
+            return;
+        }
+
+        if (msg.type === 'reconnect_match') {
+            const match = rooms.get(String(msg.roomId || ''));
+            if (!match || match.waitingOnly) return;
+            const role = ['p1', 'p2'].find((r) => match.players[r].token === msg.token);
+            if (!role) return;
+
+            const player = match.players[role];
+            const opponent = match.players[role === 'p1' ? 'p2' : 'p1'];
+            clearTimeout(player.disconnectTimer);
+            player.ws = ws;
+            ws.matchId = match.id;
+            ws.role = role;
+
+            safeSend(ws, {
+                type: 'reconnected',
+                turn: match.turn,
+                wind: match.wind,
+                timeLeft: match.timeLeft
+            });
+            safeSend(opponent.ws, { type: 'opponent_reconnected' });
             return;
         }
 
