@@ -362,4 +362,4 @@ wss.on('connection', (ws) => {
 
 server.listen(PORT, () => {
     console.log(`STICK BLAST server running on http://localhost:${PORT}`);
-});
+}); 
