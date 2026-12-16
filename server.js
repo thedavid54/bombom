@@ -8,6 +8,7 @@ const PORT = process.env.PORT || 3000;
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const THEMES = ['cyber', 'desert', 'glacier'];
+const LOBBY_TIMEOUT_SEC = 45;
 
 const fallbackLeaderboard = new Map();
 
@@ -51,13 +52,15 @@ async function getAllLeaderboardRows() {
     });
 }
 
-async function recordWinToLeaderboard({ playerId, nickname, recoveryCode, streak }) {
+async function recordWinToLeaderboard({ playerId, nickname, recoveryCode, reportedStreak }) {
     const cleanId = String(playerId || '').trim();
     if (!cleanId) return null;
     const cleanNick = String(nickname || 'Oyuncu').trim().slice(0, 14) || 'Oyuncu';
     const cleanCode = String(recoveryCode || '').trim().toUpperCase() || generateRecoveryCode();
-    const safeStreak = Math.max(1, Number(streak) || 1);
+    const safeReportedStreak = Math.max(1, Math.min(999, Number(reportedStreak) || 1));
     const nowIso = new Date().toISOString();
+
+    let savedRecord = null;
 
     if (hasSupabaseConfig()) {
         const existingRows = await sbRequest(`leaderboard?player_id=eq.${encodeURIComponent(cleanId)}&select=*`);
@@ -65,7 +68,7 @@ async function recordWinToLeaderboard({ playerId, nickname, recoveryCode, streak
 
         if (existing) {
             const nextWins = Number(existing.wins || 0) + 1;
-            const nextBestStreak = Math.max(Number(existing.best_streak || 0), safeStreak);
+            const nextBestStreak = Math.max(Number(existing.best_streak || 0), safeReportedStreak);
             await sbRequest(`leaderboard?player_id=eq.${encodeURIComponent(cleanId)}`, {
                 method: 'PATCH',
                 headers: { Prefer: 'return=minimal' },
@@ -76,36 +79,42 @@ async function recordWinToLeaderboard({ playerId, nickname, recoveryCode, streak
                     updated_at: nowIso
                 })
             });
-            return { ...existing, nickname: cleanNick, wins: nextWins, best_streak: nextBestStreak };
+            savedRecord = { ...existing, nickname: cleanNick, wins: nextWins, best_streak: nextBestStreak };
+        } else {
+            const payload = {
+                player_id: cleanId,
+                nickname: cleanNick,
+                wins: 1,
+                best_streak: safeReportedStreak,
+                recovery_code: cleanCode,
+                updated_at: nowIso
+            };
+            await sbRequest('leaderboard', {
+                method: 'POST',
+                headers: { Prefer: 'return=minimal' },
+                body: JSON.stringify(payload)
+            });
+            savedRecord = payload;
         }
-
-        const payload = {
+    } else {
+        const prev = fallbackLeaderboard.get(cleanId);
+        savedRecord = {
             player_id: cleanId,
             nickname: cleanNick,
-            wins: 1,
-            best_streak: safeStreak,
-            recovery_code: cleanCode,
+            wins: (prev ? prev.wins : 0) + 1,
+            best_streak: Math.max(prev ? prev.best_streak : 0, safeReportedStreak),
+            recovery_code: prev ? prev.recovery_code : cleanCode,
             updated_at: nowIso
         };
-        await sbRequest('leaderboard', {
-            method: 'POST',
-            headers: { Prefer: 'return=minimal' },
-            body: JSON.stringify(payload)
-        });
-        return payload;
+        fallbackLeaderboard.set(cleanId, savedRecord);
     }
 
-    const prev = fallbackLeaderboard.get(cleanId);
-    const record = {
-        player_id: cleanId,
-        nickname: cleanNick,
-        wins: (prev ? prev.wins : 0) + 1,
-        best_streak: Math.max(prev ? prev.best_streak : 0, safeStreak),
-        recovery_code: prev ? prev.recovery_code : cleanCode,
-        updated_at: nowIso
+    const allRows = await getAllLeaderboardRows();
+    const idx = allRows.findIndex((r) => r.player_id === cleanId);
+    return {
+        ...savedRecord,
+        rank: idx >= 0 ? idx + 1 : 1
     };
-    fallbackLeaderboard.set(cleanId, record);
-    return record;
 }
 
 async function findAccountByRecoveryCode(code) {
@@ -251,6 +260,7 @@ function sendLobbySnapshot(match) {
     const payload = {
         type: 'lobby_state',
         roomId: match.id,
+        timeLeft: match.lobbyTimeLeft ?? LOBBY_TIMEOUT_SEC,
         players: {
             p1: match.players.p1.name,
             p2: match.players.p2.name
@@ -262,6 +272,38 @@ function sendLobbySnapshot(match) {
     };
     safeSend(match.players.p1.ws, { ...payload, yourRole: 'p1' });
     safeSend(match.players.p2.ws, { ...payload, yourRole: 'p2' });
+}
+
+function startLobbyTimer(match) {
+    clearInterval(match.timer);
+    match.lobbyTimeLeft = LOBBY_TIMEOUT_SEC;
+    sendLobbySnapshot(match);
+
+    match.timer = setInterval(() => {
+        const activeMatch = rooms.get(match.id);
+        if (!activeMatch || activeMatch.phase !== 'lobby') {
+            clearInterval(match.timer);
+            return;
+        }
+        activeMatch.lobbyTimeLeft -= 1;
+        broadcastMatch(activeMatch, { type: 'lobby_timer', timeLeft: activeMatch.lobbyTimeLeft });
+
+        if (activeMatch.lobbyTimeLeft <= 0) {
+            clearInterval(activeMatch.timer);
+            const p1R = !!activeMatch.players.p1.ready;
+            const p2R = !!activeMatch.players.p2.ready;
+            if (p1R && !p2R) {
+                safeSend(activeMatch.players.p1.ws, { type: 'error', message: 'Rakip lobi süresinde hazır vermedi.' });
+                safeSend(activeMatch.players.p2.ws, { type: 'error', message: 'Lobi süresi doldu.' });
+            } else if (p2R && !p1R) {
+                safeSend(activeMatch.players.p2.ws, { type: 'error', message: 'Rakip lobi süresinde hazır vermedi.' });
+                safeSend(activeMatch.players.p1.ws, { type: 'error', message: 'Lobi süresi doldu.' });
+            } else {
+                broadcastMatch(activeMatch, { type: 'error', message: 'Lobi bekleme süresi doldu, tekrar eşleşebilirsin.' });
+            }
+            rooms.delete(activeMatch.id);
+        }
+    }, 1000);
 }
 
 function beginActiveMatch(match) {
@@ -348,6 +390,7 @@ function createLobbyMatch(roomId, p1Profile, p2Profile) {
     const match = {
         id: roomId,
         phase: 'lobby',
+        lobbyTimeLeft: LOBBY_TIMEOUT_SEC,
         theme: THEMES[Math.floor(Math.random() * THEMES.length)],
         seed1: Number((Math.random() * Math.PI * 2).toFixed(4)),
         seed2: Number((Math.random() * Math.PI * 2).toFixed(4)),
@@ -364,7 +407,7 @@ function createLobbyMatch(roomId, p1Profile, p2Profile) {
     p2.ws.role = 'p2';
 
     rooms.set(roomId, match);
-    sendLobbySnapshot(match);
+    startLobbyTimer(match);
 }
 
 function startTurnTimer(match) {
@@ -582,9 +625,17 @@ wss.on('connection', (ws) => {
         const opponent = match.players[senderRole === 'p1' ? 'p2' : 'p1'];
         if (!sender || !opponent) return;
 
+        if (msg.type === 'update_profile') {
+            if (msg.name) sender.name = String(msg.name).trim().slice(0, 14) || sender.name;
+            if (msg.playerId) sender.playerId = String(msg.playerId).trim();
+            if (msg.recoveryCode) sender.recoveryCode = String(msg.recoveryCode).trim().toUpperCase();
+            if (match.phase === 'lobby') sendLobbySnapshot(match);
+            return;
+        }
+
         if (msg.type === 'player_ready') {
             if (match.phase !== 'lobby') return;
-            sender.ready = true;
+            sender.ready = typeof msg.ready === 'boolean' ? msg.ready : true;
             sendLobbySnapshot(match);
             if (match.players.p1.ready && match.players.p2.ready) {
                 beginActiveMatch(match);
@@ -651,8 +702,10 @@ wss.on('connection', (ws) => {
             if (opponent.rematchReady) resetMatchForRematch(match);
             else safeSend(opponent.ws, { type: 'rematch_request', from: senderRole });
         } else if (msg.type === 'match_end') {
+            if (match.phase !== 'playing') return;
             clearInterval(match.timer);
             match.phase = 'finished';
+
             const winnerRole = msg.winnerRole === 'p2' ? 'p2' : 'p1';
             const winner = match.players[winnerRole];
             if (winner && !winner.winRecorded && winner.playerId) {
@@ -661,7 +714,19 @@ wss.on('connection', (ws) => {
                     playerId: winner.playerId,
                     nickname: winner.name,
                     recoveryCode: winner.recoveryCode,
-                    streak: msg.streak || 1
+                    reportedStreak: msg.streak || 1
+                }).then((standing) => {
+                    if (standing) {
+                        broadcastMatch(match, {
+                            type: 'leaderboard_updated',
+                            winnerRole,
+                            standing: {
+                                rank: standing.rank,
+                                wins: standing.wins,
+                                best_streak: standing.best_streak
+                            }
+                        });
+                    }
                 }).catch((err) => console.error('Leaderboard save error:', err.message));
             }
         }
