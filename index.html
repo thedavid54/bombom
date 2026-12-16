@@ -14,6 +14,7 @@
             --accent-red: #fb7185;
             --accent-gold: #fbbf24;
             --accent-green: #34d399;
+            --accent-purple: #c084fc;
         }
 
         * {
@@ -47,35 +48,44 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 8px;
-            padding: 7px 12px;
+            gap: 6px;
+            padding: 7px 10px;
             background: var(--panel-bg);
             border-bottom: 1px solid var(--panel-border);
             z-index: 20;
         }
 
         .player-box {
-            width: 34%;
-            max-width: 225px;
+            width: 35%;
+            max-width: 230px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
         }
 
         .player-meta {
             display: flex;
             justify-content: space-between;
+            align-items: center;
             font-size: 11px;
             font-weight: 800;
-            margin-bottom: 4px;
         }
 
         .p-name {
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            max-width: 75%;
+            max-width: 72%;
+        }
+
+        .hp-row {
+            display: flex;
+            align-items: center;
+            gap: 5px;
         }
 
         .hp-track {
-            width: 100%;
+            flex: 1;
             height: 7px;
             background: rgba(255,255,255,0.1);
             border-radius: 99px;
@@ -91,6 +101,23 @@
         #p1-hp-fill { background: linear-gradient(90deg, #0284c7, #38bdf8); width: 100%; }
         #p2-hp-fill { background: linear-gradient(90deg, #e11d48, #fb7185); width: 100%; }
 
+        .heal-mini-btn {
+            background: rgba(52, 211, 153, 0.16);
+            border: 1px solid rgba(52, 211, 153, 0.45);
+            color: #6ee7b7;
+            border-radius: 7px;
+            padding: 2px 6px;
+            font-size: 9.5px;
+            font-weight: 900;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .heal-mini-btn:disabled {
+            opacity: 0.3;
+            pointer-events: none;
+        }
+
         .top-center-actions {
             display: flex;
             flex-direction: column;
@@ -99,15 +126,16 @@
         }
 
         #turn-text {
-            font-size: 10.5px;
+            font-size: 10px;
             font-weight: 900;
-            letter-spacing: 0.6px;
+            letter-spacing: 0.5px;
             color: var(--accent-blue);
+            white-space: nowrap;
         }
 
         .sys-btns {
             display: flex;
-            gap: 5px;
+            gap: 4px;
         }
 
         .icon-btn {
@@ -135,7 +163,6 @@
             height: 100%;
         }
 
-        /* Harita İçi Üst Modern Rüzgar & Saniye Kutucuğu */
         #env-pill {
             position: absolute;
             top: 10px;
@@ -176,7 +203,7 @@
             white-space: nowrap;
         }
 
-        /* 3. GENİŞLETİLMİŞ & GRUPLANDIRILMIŞ ALT KUMANDA PANELİ */
+        /* 3. ALT KUMANDA PANELİ */
         #control-deck {
             flex-shrink: 0;
             background: var(--panel-bg);
@@ -187,7 +214,6 @@
             gap: 10px;
         }
 
-        /* Cetvelli Hız Göstergesi */
         .speed-ruler-box {
             display: flex;
             flex-direction: column;
@@ -226,7 +252,6 @@
             border-radius: 9px;
         }
 
-        /* Saydam cetvel çizgileri (her %10'da bir) */
         .ruler-ticks {
             position: absolute;
             inset: 0;
@@ -281,15 +306,14 @@
             z-index: 5;
         }
 
-        /* Gruplandırılmış Silah ve Vuruş Kartları */
         .groups-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: 1fr 1.25fr;
             gap: 8px;
         }
 
         .group-card {
-            background: rgba(2, 6, 23, 0.55);
+            background: rgba(2, 6, 23, 0.58);
             border: 1px solid rgba(255,255,255,0.08);
             border-radius: 12px;
             padding: 6px 7px;
@@ -307,9 +331,15 @@
             padding-left: 2px;
         }
 
-        .chip-row {
+        .chip-row-2 {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
+            gap: 4px;
+        }
+
+        .chip-row-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
             gap: 4px;
         }
 
@@ -317,34 +347,40 @@
             background: rgba(30, 41, 59, 0.92);
             border: 1px solid var(--panel-border);
             color: #e2e8f0;
-            padding: 6px 6px;
+            padding: 7px 4px;
             border-radius: 8px;
             font-size: 10px;
             font-weight: 700;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            text-align: center;
             cursor: pointer;
         }
 
-        .chip.active {
+        .chip.ammo-digger-active {
+            background: rgba(192, 132, 252, 0.25);
+            border-color: var(--accent-purple);
+            color: #f3e8ff;
+        }
+
+        .chip.ammo-ice-active {
             background: rgba(56, 189, 248, 0.25);
             border-color: var(--accent-blue);
+            color: #e0f2fe;
+        }
+
+        .chip.active {
+            background: rgba(52, 211, 153, 0.24);
+            border-color: var(--accent-green);
             color: #ffffff;
         }
 
-        .chip.ammo-active {
-            background: rgba(251, 191, 36, 0.22);
-            border-color: var(--accent-gold);
-            color: #fef08a;
-        }
-
         .chip:disabled {
-            opacity: 0.3;
+            opacity: 0.32;
             pointer-events: none;
         }
 
-        /* Alt Satır: D-Pad + Yuvarlak Açı Göstergesi + ATEŞ */
         .bottom-controls {
             display: flex;
             justify-content: space-between;
@@ -382,7 +418,6 @@
         #btn-down { grid-column: 2; grid-row: 2; }
         #btn-right { grid-column: 3; grid-row: 2; }
 
-        /* Yuvarlak Açı & Enerji Paneli */
         .angle-dial-box {
             display: flex;
             flex-direction: column;
@@ -426,7 +461,6 @@
             transform: scale(0.93);
         }
 
-        /* Menü & Oyun Sonu Modal */
         .overlay-modal {
             display: none;
             position: fixed;
@@ -531,7 +565,10 @@
                 <span class="p-name" style="color:var(--accent-blue);" id="p1-label">P1</span>
                 <span id="p1-hp-val">100</span>
             </div>
-            <div class="hp-track"><div id="p1-hp-fill" class="hp-fill"></div></div>
+            <div class="hp-row">
+                <div class="hp-track"><div id="p1-hp-fill" class="hp-fill"></div></div>
+                <button class="heal-mini-btn" id="heal-p1" onclick="useHeal('p1')">✚ +25</button>
+            </div>
         </div>
 
         <div class="top-center-actions">
@@ -547,7 +584,10 @@
                 <span id="p2-hp-val">100</span>
                 <span class="p-name" style="color:var(--accent-red);" id="p2-label">P2</span>
             </div>
-            <div class="hp-track"><div id="p2-hp-fill" class="hp-fill"></div></div>
+            <div class="hp-row">
+                <button class="heal-mini-btn" id="heal-p2" onclick="useHeal('p2')" style="display:none;">✚ +25</button>
+                <div class="hp-track"><div id="p2-hp-fill" class="hp-fill"></div></div>
+            </div>
         </div>
     </div>
 
@@ -563,7 +603,6 @@
 
     <!-- 3. ALT KUMANDA PANELİ -->
     <div id="control-deck">
-        <!-- Cetvelli Hız Göstergesi (10'arlı Büyüyen Rakamlar + Saydam Cetvel Çizgileri) -->
         <div class="speed-ruler-box">
             <div class="ruler-numbers">
                 <span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span><span>60</span><span>70</span><span>80</span><span>90</span><span>100</span>
@@ -577,30 +616,25 @@
             </div>
         </div>
 
-        <!-- Gruplandırılmış Mühimmat ve Vuruş / Yetenek Kartları -->
         <div class="groups-grid">
             <div class="group-card">
-                <div class="group-title">MÜHİMMAT</div>
-                <div class="chip-row">
-                    <button class="chip ammo-active" id="ammo-normal" onclick="selectAmmo('normal')">● Normal</button>
-                    <button class="chip" id="ammo-ice" onclick="selectAmmo('ice')">❄️ Buz</button>
-                    <button class="chip" id="ammo-digger" onclick="selectAmmo('digger')">⛏️ Kazıcı</button>
-                    <button class="chip" id="ammo-boomerang" onclick="selectAmmo('boomerang')">🪃 Bumerang</button>
+                <div class="group-title">ÖZEL MÜHİMMAT (VARSAYILAN: NORMAL)</div>
+                <div class="chip-row-2">
+                    <button class="chip" id="ammo-digger" onclick="toggleSpecialAmmo('digger')">⛏️ Kazıcı</button>
+                    <button class="chip" id="ammo-ice" onclick="toggleSpecialAmmo('ice')">❄️ Buz (3T)</button>
                 </div>
             </div>
 
             <div class="group-card">
-                <div class="group-title">VURUŞ & YETENEK</div>
-                <div class="chip-row">
-                    <button class="chip" id="sk-triple" onclick="toggleCombo('triple')">✦ +2 Atış</button>
-                    <button class="chip" id="sk-boost" onclick="toggleCombo('boost')">🔥 +%50</button>
-                    <button class="chip" id="sk-warp" onclick="toggleCombo('warp')">➤ Uçak</button>
-                    <button class="chip" id="sk-heal" onclick="useHeal()">✚ Can Bas</button>
+                <div class="group-title">YETENEKLER</div>
+                <div class="chip-row-3">
+                    <button class="chip" id="sk-plane" onclick="togglePlaneSkill()">➤ Uçak (3T)</button>
+                    <button class="chip" id="sk-stealth" onclick="activateStealth()">👻 Görünmez</button>
+                    <button class="chip" id="sk-reset" onclick="clearTurnSelections()">↺ Normal</button>
                 </div>
             </div>
         </div>
 
-        <!-- Alt Kumanda Satırı: Yön/Açı D-Pad + Yuvarlak Açı Göstergesi + ATEŞ -->
         <div class="bottom-controls">
             <div class="dpad">
                 <button class="pad-btn" id="btn-up">▲</button>
@@ -626,15 +660,15 @@
             <div id="status-msg"></div>
 
             <div class="btn-stack" id="main-buttons">
-                <button class="primary-btn" onclick="startQuickMatch()">⚡ Hızlı Eşleşme (Online)</button>
-                <button class="invite-btn" onclick="createInviteLink()">🔗 Arkadaşını Davet Et</button>
+                <button class="primary-btn" onclick="playSfx('ui_primary'); startQuickMatch()">⚡ Hızlı Eşleşme (Online)</button>
+                <button class="invite-btn" onclick="playSfx('ui_invite'); createInviteLink()">🔗 Arkadaşını Davet Et</button>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                    <button class="secondary-btn" onclick="startOffline('bot')">🤖 Bota Karşı</button>
-                    <button class="secondary-btn" onclick="startOffline('local2p')">👥 2 Kişi</button>
+                    <button class="secondary-btn" onclick="playSfx('ui_mode'); startOffline('bot')">🤖 Bota Karşı</button>
+                    <button class="secondary-btn" onclick="playSfx('ui_mode'); startOffline('local2p')">👥 2 Kişi</button>
                 </div>
             </div>
 
-            <button class="secondary-btn" id="cancel-wait-btn" style="display:none;" onclick="cancelWaiting()">İptal Et</button>
+            <button class="secondary-btn" id="cancel-wait-btn" style="display:none;" onclick="playSfx('ui_back'); cancelWaiting()">İptal Et</button>
         </div>
     </div>
 
@@ -643,13 +677,12 @@
         <div class="modal-card">
             <h1 id="modal-title">ZAFER</h1>
             <p id="modal-sub" style="margin:0; color:#94a3b8; font-size:13px;"></p>
-            <button class="primary-btn" onclick="openMenu()">ANA MENÜYE DÖN</button>
+            <button class="primary-btn" onclick="playSfx('ui_primary'); openMenu()">ANA MENÜYE DÖN</button>
         </div>
     </div>
 </div>
 
 <script>
-// Cetvel çizgilerini oluştur (0..100 arası her %5'te çizgi, her %10'da belirgin çizgi)
 (function buildRulerTicks() {
     const ticksEl = document.getElementById('ruler-ticks');
     for (let i = 0; i <= 20; i++) {
@@ -705,8 +738,8 @@ window.addEventListener('DOMContentLoaded', () => {
     if (invitedRoomCode) {
         document.getElementById('status-msg').innerText = `Davet odası algılandı (${invitedRoomCode}). İsmini yazıp katıl!`;
         document.getElementById('main-buttons').innerHTML = `
-            <button class="invite-btn" onclick="joinInvitedRoom('${invitedRoomCode}')">⚔️ Davet Odasına Katıl (${invitedRoomCode})</button>
-            <button class="secondary-btn" onclick="clearInviteParam()">Normal Menüye Dön</button>
+            <button class="invite-btn" onclick="playSfx('ui_invite'); joinInvitedRoom('${invitedRoomCode}')">⚔️ Davet Odasına Katıl (${invitedRoomCode})</button>
+            <button class="secondary-btn" onclick="playSfx('ui_back'); clearInviteParam()">Normal Menüye Dön</button>
         `;
     }
     drawAngleDial(45, 1, null);
@@ -724,16 +757,14 @@ function clearInviteParam() {
     location.reload();
 }
 
-// Yuvarlak Açı Göstergesi (Cetvel İşaretleri + Canlı Çizgi + Önceki Hayalet Açı)
 function drawAngleDial(angleDeg, facing, prevAngleDeg) {
-    const size = angleCanvas.width; // 164
+    const size = angleCanvas.width;
     const cx = size / 2;
     const cy = size / 2;
     const r = 68;
 
     actx.clearRect(0, 0, size, size);
 
-    // Dış ve iç çember
     actx.strokeStyle = 'rgba(255,255,255,0.14)';
     actx.lineWidth = 2;
     actx.beginPath();
@@ -746,14 +777,12 @@ function drawAngleDial(angleDeg, facing, prevAngleDeg) {
     actx.arc(cx, cy, r * 0.68, 0, Math.PI * 2);
     actx.stroke();
 
-    // Yatay referans ekseni
     actx.strokeStyle = 'rgba(255,255,255,0.12)';
     actx.beginPath();
     actx.moveTo(cx - r + 6, cy);
     actx.lineTo(cx + r - 6, cy);
     actx.stroke();
 
-    // Yuvarlak içinde cetvel çizgileri (her 15 derecede bir)
     for (let deg = 0; deg < 360; deg += 15) {
         const rad = (deg * Math.PI) / 180;
         const isMajor = deg % 45 === 0;
@@ -766,7 +795,6 @@ function drawAngleDial(angleDeg, facing, prevAngleDeg) {
         actx.stroke();
     }
 
-    // Önceki Atış Hayalet Açısı (Silik gösterge)
     if (prevAngleDeg !== null && prevAngleDeg !== undefined) {
         const pDrawDeg = facing === 1 ? prevAngleDeg : (180 - prevAngleDeg);
         const pRad = (pDrawDeg * Math.PI) / 180;
@@ -790,7 +818,6 @@ function drawAngleDial(angleDeg, facing, prevAngleDeg) {
         actx.restore();
     }
 
-    // Canlı Açı Çizgisi
     const drawDeg = facing === 1 ? angleDeg : (180 - angleDeg);
     const rad = (drawDeg * Math.PI) / 180;
     const tipX = cx + Math.cos(rad) * (r - 6);
@@ -809,7 +836,6 @@ function drawAngleDial(angleDeg, facing, prevAngleDeg) {
     actx.arc(tipX, tipY, 4.5, 0, Math.PI * 2);
     actx.fill();
 
-    // Merkez nokta ve derece yazısı
     actx.fillStyle = '#ffffff';
     actx.beginPath();
     actx.arc(cx, cy, 3.5, 0, Math.PI * 2);
@@ -821,10 +847,10 @@ function drawAngleDial(angleDeg, facing, prevAngleDeg) {
     actx.fillText(`${angleDeg}°`, cx, cy + 28);
 }
 
-// Ses Motoru
 let soundEnabled = true;
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
+let lastStepSoundTime = 0;
 
 function initAudio() {
     if (!audioCtx) audioCtx = new AudioCtx();
@@ -834,22 +860,166 @@ function initAudio() {
 function toggleSound() {
     soundEnabled = !soundEnabled;
     document.getElementById('sound-btn').innerText = soundEnabled ? '🔊' : '🔇';
+    if (soundEnabled) playSfx('sound_on');
 }
 
-function playTone(freq, type, duration, vol = 0.14, slideFreq = null) {
+function playSfx(kind) {
     if (!soundEnabled) return;
     initAudio();
+    const now = audioCtx.currentTime;
+
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    if (slideFreq) osc.frequency.exponentialRampToValueAtTime(slideFreq, audioCtx.currentTime + duration);
-    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + duration);
+
+    switch (kind) {
+        case 'digger_on':
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(210, now);
+            osc.frequency.exponentialRampToValueAtTime(420, now + 0.11);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.start(now); osc.stop(now + 0.12);
+            break;
+
+        case 'ice_on':
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(1180, now);
+            osc.frequency.exponentialRampToValueAtTime(1760, now + 0.14);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.start(now); osc.stop(now + 0.15);
+            break;
+
+        case 'plane_on':
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(280, now);
+            osc.frequency.exponentialRampToValueAtTime(640, now + 0.16);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+            osc.start(now); osc.stop(now + 0.17);
+            break;
+
+        case 'stealth_on':
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(740, now);
+            osc.frequency.exponentialRampToValueAtTime(260, now + 0.22);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+            osc.start(now); osc.stop(now + 0.23);
+            break;
+
+        case 'reset_on':
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(500, now);
+            osc.frequency.exponentialRampToValueAtTime(360, now + 0.07);
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            osc.start(now); osc.stop(now + 0.08);
+            break;
+
+        case 'heal_use':
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.24);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+            osc.start(now); osc.stop(now + 0.25);
+            break;
+
+        case 'move_step':
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(145, now);
+            osc.frequency.exponentialRampToValueAtTime(82, now + 0.055);
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.start(now); osc.stop(now + 0.06);
+            break;
+
+        case 'angle_tick':
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(860, now);
+            osc.frequency.exponentialRampToValueAtTime(980, now + 0.035);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+            osc.start(now); osc.stop(now + 0.04);
+            break;
+
+        case 'fire_normal':
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(320, now);
+            osc.frequency.exponentialRampToValueAtTime(110, now + 0.2);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+            osc.start(now); osc.stop(now + 0.21);
+            break;
+
+        case 'fire_digger':
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.exponentialRampToValueAtTime(75, now + 0.24);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+            osc.start(now); osc.stop(now + 0.25);
+            break;
+
+        case 'fire_ice':
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(1320, now);
+            osc.frequency.exponentialRampToValueAtTime(460, now + 0.22);
+            gain.gain.setValueAtTime(0.17, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+            osc.start(now); osc.stop(now + 0.23);
+            break;
+
+        case 'fire_plane':
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(360, now);
+            osc.frequency.exponentialRampToValueAtTime(780, now + 0.24);
+            gain.gain.setValueAtTime(0.17, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+            osc.start(now); osc.stop(now + 0.25);
+            break;
+
+        case 'ui_primary':
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(780, now + 0.11);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.start(now); osc.stop(now + 0.12);
+            break;
+
+        case 'ui_invite':
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(587, now);
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.16);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+            osc.start(now); osc.stop(now + 0.17);
+            break;
+
+        case 'ui_mode':
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(420, now);
+            osc.frequency.exponentialRampToValueAtTime(600, now + 0.09);
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+            osc.start(now); osc.stop(now + 0.1);
+            break;
+
+        case 'ui_back':
+        case 'sound_on':
+        default:
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(640, now);
+            osc.frequency.exponentialRampToValueAtTime(480, now + 0.08);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+            osc.start(now); osc.stop(now + 0.09);
+            break;
+    }
 }
 
 function playExplosionSound() {
@@ -919,15 +1089,20 @@ class Stickman {
         this.facing = id === 'p1' ? 1 : -1;
         this.fuel = 100;
         this.frozenTurns = 0;
+        this.invisibleTurns = 0;
         this.walkPhase = 0;
         this.isMoving = false;
+    }
+
+    get isInvisible() {
+        return this.invisibleTurns > 0;
     }
 
     update() {
         this.x = Math.max(30, Math.min(W - 30, this.x));
         const groundY = terrain[Math.floor(this.x)] || H;
         this.y = groundY - 4;
-        this.walkPhase = this.isMoving ? this.walkPhase + 0.24 : 0;
+        this.walkPhase = this.isMoving ? this.walkPhase + 0.26 : 0;
 
         if (this.y > H - 15 && !gameOver) {
             this.hp = 0;
@@ -937,36 +1112,46 @@ class Stickman {
 
     draw() {
         ctx.save();
+        if (this.isInvisible) {
+            ctx.globalAlpha = 0.22;
+        }
         ctx.shadowColor = this.frozenTurns > 0 ? '#38bdf8' : this.glow;
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = this.isInvisible ? 4 : 15;
 
         const footY = this.y;
         const hipY = footY - 22;
         const shoulderY = hipY - 22;
-        const headY = shoulderY - 12;
-        const swing = this.isMoving ? Math.sin(this.walkPhase) * 11 : 0;
+        const headY = shoulderY - 13;
+        const swing = this.isMoving ? Math.sin(this.walkPhase) * 12 : 0;
 
         ctx.fillStyle = this.color;
-        ctx.globalAlpha = 0.7;
+        ctx.globalAlpha = this.isInvisible ? 0.16 : 0.65;
         ctx.beginPath();
-        ctx.moveTo(this.x, shoulderY + 2);
-        ctx.lineTo(this.x - this.facing * (17 + Math.abs(swing) * 0.4), hipY + 8);
-        ctx.lineTo(this.x - this.facing * 5, hipY + 10);
+        ctx.moveTo(this.x, shoulderY + 1);
+        ctx.lineTo(this.x - this.facing * (18 + Math.abs(swing) * 0.4), hipY + 7);
+        ctx.lineTo(this.x - this.facing * 5, hipY + 9);
         ctx.closePath();
         ctx.fill();
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = this.isInvisible ? 0.22 : 1;
 
         ctx.strokeStyle = this.frozenTurns > 0 ? '#7dd3fc' : '#f8fafc';
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 4.2;
         ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
         ctx.beginPath();
-        ctx.moveTo(this.x, hipY);
+        ctx.moveTo(this.x - swing * 0.35, hipY - 8);
         ctx.lineTo(this.x - swing, footY);
-        ctx.moveTo(this.x, hipY);
+        ctx.moveTo(this.x + swing * 0.35, hipY - 8);
         ctx.lineTo(this.x + swing, footY);
         ctx.moveTo(this.x, hipY);
         ctx.lineTo(this.x, shoulderY);
         ctx.stroke();
+
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, shoulderY, 3.2, 0, Math.PI * 2);
+        ctx.arc(this.x, hipY, 3.2, 0, Math.PI * 2);
+        ctx.fill();
 
         const drawAngle = this.facing === 1 ? this.angle : (180 - this.angle);
         const rad = (drawAngle * Math.PI) / 180;
@@ -983,12 +1168,19 @@ class Stickman {
         ctx.save();
         ctx.translate(handX, handY);
         ctx.rotate(-rad);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(-5, -4, 16, 8);
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-5, -4.5, 17, 9, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = this.color;
+        ctx.fillRect(10, -3, 3, 6);
         ctx.restore();
 
         ctx.beginPath();
-        ctx.arc(this.x, headY, 9.5, 0, Math.PI * 2);
+        ctx.arc(this.x, headY, 10, 0, Math.PI * 2);
         ctx.fillStyle = '#0f172a';
         ctx.fill();
         ctx.lineWidth = 3.5;
@@ -996,20 +1188,23 @@ class Stickman {
         ctx.stroke();
 
         ctx.fillStyle = this.color;
-        ctx.fillRect(this.x + (this.facing === 1 ? 1 : -8), headY - 4, 7, 4);
+        ctx.beginPath();
+        ctx.roundRect(this.x + (this.facing === 1 ? 0 : -8), headY - 4, 8, 4.5, 2);
+        ctx.fill();
 
         ctx.shadowBlur = 0;
         ctx.font = '700 13px Inter, sans-serif';
         ctx.fillStyle = 'rgba(255,255,255,0.85)';
         ctx.textAlign = 'center';
-        ctx.fillText(this.name, this.x, headY - 18);
+        const statusTag = this.isInvisible ? ` (Görünmez ${this.invisibleTurns}T)` : '';
+        ctx.fillText(this.name + statusTag, this.x, headY - 19);
 
         if (this.frozenTurns > 0) {
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
             ctx.strokeStyle = '#bae6fd';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.roundRect(this.x - 20, headY - 16, 40, 74, 8);
+            ctx.roundRect(this.x - 21, headY - 16, 42, 76, 9);
             ctx.fill();
             ctx.stroke();
         }
@@ -1017,7 +1212,7 @@ class Stickman {
         if (turn === this.id && !gameOver && this.frozenTurns === 0) {
             ctx.beginPath();
             ctx.setLineDash([4, 6]);
-            ctx.moveTo(handX + Math.cos(rad) * 14, handY - Math.sin(rad) * 14);
+            ctx.moveTo(handX + Math.cos(rad) * 15, handY - Math.sin(rad) * 15);
             ctx.lineTo(handX + Math.cos(rad) * 82, handY - Math.sin(rad) * 82);
             ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
             ctx.lineWidth = 2;
@@ -1036,30 +1231,23 @@ class Stickman {
 }
 
 class Shell {
-    constructor(x, y, angle, power, ammoType, ownerId, dmgMult = 1, isWarp = false) {
+    constructor(x, y, angle, power, ammoType, ownerId, isPlane = false) {
         this.x = x;
         this.y = y;
         this.ownerId = ownerId;
         this.ammoType = ammoType;
-        this.dmgMult = dmgMult;
-        this.isWarp = isWarp;
+        this.isPlane = isPlane;
         const rad = (angle * Math.PI) / 180;
         const speed = power * POWER_TO_SPEED;
         this.vx = Math.cos(rad) * speed;
         this.vy = -Math.sin(rad) * speed;
-        this.initialVx = this.vx;
-        this.age = 0;
         this.radius = ammoType === 'digger' ? 8 : 6;
         this.trail = [];
     }
 
     update() {
-        this.age++;
         this.trail.push({ x: this.x, y: this.y });
         if (this.trail.length > 14) this.trail.shift();
-        if (this.ammoType === 'boomerang' && this.age > 18) {
-            this.vx -= Math.sign(this.initialVx) * 0.24;
-        }
         this.vx += wind * 0.0045;
         this.vy += GRAVITY;
         this.x += this.vx;
@@ -1067,8 +1255,8 @@ class Shell {
     }
 
     draw() {
-        const colorMap = { normal: '#fbbf24', ice: '#38bdf8', digger: '#c084fc', boomerang: '#34d399' };
-        const c = this.isWarp ? '#ffffff' : (colorMap[this.ammoType] || '#fbbf24');
+        const colorMap = { normal: '#fbbf24', digger: '#c084fc', ice: '#38bdf8' };
+        const c = this.isPlane ? '#34d399' : (colorMap[this.ammoType] || '#fbbf24');
 
         for (let i = 0; i < this.trail.length; i++) {
             const pt = this.trail[i];
@@ -1093,19 +1281,19 @@ class Shell {
 }
 
 function detonate(shell) {
-    const { x, y, ammoType, dmgMult } = shell;
+    const { x, y, ammoType } = shell;
     playExplosionSound();
-    shakeTime = 14;
-    shakeIntensity = dmgMult > 1 ? 10 : 6;
+    shakeTime = 13;
+    shakeIntensity = ammoType === 'digger' ? 9 : 6;
 
-    const radius = ammoType === 'digger' ? 88 : (ammoType === 'ice' ? 48 : 52);
-    const pColor = ammoType === 'ice' ? '#38bdf8' : (ammoType === 'digger' ? '#c084fc' : '#fbbf24');
-    spawnParticles(x, y, pColor, 28);
+    const radius = ammoType === 'digger' ? 86 : (ammoType === 'ice' ? 48 : 52);
+    const pColor = ammoType === 'digger' ? '#c084fc' : (ammoType === 'ice' ? '#38bdf8' : '#fbbf24');
+    spawnParticles(x, y, pColor, 26);
 
     for (let i = Math.floor(x - radius); i <= Math.floor(x + radius); i++) {
         if (i >= 0 && i < W) {
             const dx = i - x;
-            const dy = Math.sqrt(radius * radius - dx * dx);
+            const dy = Math.sqrt(Math.max(0, radius * radius - dx * dx));
             if (terrain[i] < y + dy) terrain[i] = Math.max(terrain[i], Math.floor(y + dy));
         }
     }
@@ -1119,8 +1307,8 @@ function detonate(shell) {
                 unit.frozenTurns = 1;
                 addFloatingText(unit.x, unit.y - 64, 'DONDU! ❄️', '#38bdf8');
             } else {
-                const baseDmg = ammoType === 'digger' ? 22 : 40;
-                const dmg = Math.round(ratio * baseDmg * dmgMult);
+                const baseDmg = ammoType === 'digger' ? 24 : 40;
+                const dmg = Math.round(ratio * baseDmg);
                 if (dmg > 0) {
                     unit.hp = Math.max(0, unit.hp - dmg);
                     addFloatingText(unit.x, unit.y - 64, `-${dmg}`, '#fb7185');
@@ -1132,9 +1320,13 @@ function detonate(shell) {
 }
 
 let p1, p2;
-let selectedAmmo = 'normal';
-let comboState = { triple: false, boost: false, warp: false };
-let usedSkills = { triple: false, boost: false, warp: false, heal: false };
+let selectedSpecialAmmo = null;
+let planeSelectedThisTurn = false;
+let healedThisTurn = { p1: false, p2: false };
+let healUsedTotal = { p1: false, p2: false };
+let iceCooldown = { p1: 0, p2: 0 };
+let planeCooldown = { p1: 0, p2: 0 };
+let stealthUsedTotal = { p1: false, p2: false };
 let socket = null;
 
 function openMenu() {
@@ -1242,7 +1434,7 @@ function connectSocket(onOpenCallback) {
             target.fuel = msg.fuel;
             syncUI();
         } else if (msg.type === 'fire') {
-            launchShot(msg.shooter, msg.shotPower, msg.ammo, msg.combo);
+            launchShot(msg.shooter, msg.shotPower, msg.ammo, msg.isPlane);
         } else if (msg.type === 'next_turn') {
             applyTurnTransition(msg.turn, msg.wind, msg.crate);
         } else if (msg.type === 'crate_collected') {
@@ -1278,6 +1470,129 @@ function canLocalControl() {
     return false;
 }
 
+function getCurrentControllerId() {
+    if (gameMode === 'online') return onlineRole;
+    if (gameMode === 'local2p') return turn === 'animating' ? lastShooter : turn;
+    return 'p1';
+}
+
+function refreshActionButtonsUI() {
+    const ctrlId = getCurrentControllerId();
+    const ctrlUnit = ctrlId === 'p1' ? p1 : p2;
+
+    const diggerBtn = document.getElementById('ammo-digger');
+    const iceBtn = document.getElementById('ammo-ice');
+    const planeBtn = document.getElementById('sk-plane');
+    const stealthBtn = document.getElementById('sk-stealth');
+
+    const diggerBlockedByHeal = !!healedThisTurn[ctrlId];
+    diggerBtn.disabled = diggerBlockedByHeal;
+    diggerBtn.classList.toggle('ammo-digger-active', !diggerBlockedByHeal && selectedSpecialAmmo === 'digger');
+
+    const iceCd = iceCooldown[ctrlId] || 0;
+    iceBtn.disabled = iceCd > 0;
+    iceBtn.innerText = iceCd > 0 ? `❄️ Buz (${iceCd}T)` : '❄️ Buz (3T)';
+    iceBtn.classList.toggle('ammo-ice-active', iceCd === 0 && selectedSpecialAmmo === 'ice');
+
+    const planeCd = planeCooldown[ctrlId] || 0;
+    planeBtn.disabled = planeCd > 0;
+    planeBtn.innerText = planeCd > 0 ? `➤ Uçak (${planeCd}T)` : '➤ Uçak (3T)';
+    planeBtn.classList.toggle('active', planeCd === 0 && planeSelectedThisTurn);
+
+    if (ctrlUnit && ctrlUnit.invisibleTurns > 0) {
+        stealthBtn.innerText = `👻 Görünmez (${ctrlUnit.invisibleTurns}T)`;
+        stealthBtn.classList.add('active');
+        stealthBtn.disabled = true;
+    } else if (stealthUsedTotal[ctrlId]) {
+        stealthBtn.innerText = '👻 Kullanıldı';
+        stealthBtn.classList.remove('active');
+        stealthBtn.disabled = true;
+    } else {
+        stealthBtn.innerText = '👻 Görünmez (2T)';
+        stealthBtn.classList.remove('active');
+        stealthBtn.disabled = false;
+    }
+}
+
+function toggleSpecialAmmo(type) {
+    if (!canLocalControl()) return;
+    const ctrlId = getCurrentControllerId();
+
+    if (type === 'digger' && healedThisTurn[ctrlId]) return;
+    if (type === 'ice' && (iceCooldown[ctrlId] || 0) > 0) return;
+
+    if (selectedSpecialAmmo === type) {
+        selectedSpecialAmmo = null;
+        playSfx('reset_on');
+    } else {
+        selectedSpecialAmmo = type;
+        planeSelectedThisTurn = false;
+        playSfx(type === 'digger' ? 'digger_on' : 'ice_on');
+    }
+    refreshActionButtonsUI();
+}
+
+function togglePlaneSkill() {
+    if (!canLocalControl()) return;
+    const ctrlId = getCurrentControllerId();
+    if ((planeCooldown[ctrlId] || 0) > 0) return;
+
+    planeSelectedThisTurn = !planeSelectedThisTurn;
+    if (planeSelectedThisTurn) selectedSpecialAmmo = null;
+    playSfx(planeSelectedThisTurn ? 'plane_on' : 'reset_on');
+    refreshActionButtonsUI();
+}
+
+function clearTurnSelections() {
+    if (!canLocalControl()) return;
+    selectedSpecialAmmo = null;
+    planeSelectedThisTurn = false;
+    playSfx('reset_on');
+    refreshActionButtonsUI();
+}
+
+function activateStealth() {
+    if (!canLocalControl()) return;
+    const ctrlId = getCurrentControllerId();
+    const unit = getActiveUnit();
+    if (stealthUsedTotal[ctrlId] || unit.invisibleTurns > 0) return;
+
+    stealthUsedTotal[ctrlId] = true;
+    unit.invisibleTurns = 2; // 2 tur sürer
+    playSfx('stealth_on');
+    spawnParticles(unit.x, unit.y - 25, '#94a3b8', 18);
+    addFloatingText(unit.x, unit.y - 60, 'GÖRÜNMEZ (2T) 👻', '#cbd5e1');
+    refreshActionButtonsUI();
+    syncUI();
+}
+
+function useHeal(who) {
+    if (!canLocalControl()) return;
+    if (gameMode !== 'local2p' && who !== getCurrentControllerId()) return;
+    if (healUsedTotal[who]) return;
+
+    const unit = who === 'p1' ? p1 : p2;
+    if (unit.hp >= 100 || unit.fuel < 50) return;
+
+    unit.fuel = Math.max(0, unit.fuel - 50);
+    healUsedTotal[who] = true;
+    healedThisTurn[who] = true;
+
+    if (selectedSpecialAmmo === 'digger') {
+        selectedSpecialAmmo = null;
+    }
+
+    const amt = Math.min(25, 100 - unit.hp);
+    unit.hp += amt;
+    document.getElementById('heal-' + who).disabled = true;
+
+    playSfx('heal_use');
+    spawnParticles(unit.x, unit.y - 25, '#34d399', 22);
+    addFloatingText(unit.x, unit.y - 60, `+${amt} CAN (-50⚡)`, '#34d399');
+    refreshActionButtonsUI();
+    syncUI();
+}
+
 function setupMatch(themeKey, seed1, seed2, initialWind, name1, name2) {
     currentThemeKey = THEMES[themeKey] ? themeKey : 'cyber';
     buildTerrain(seed1, seed2);
@@ -1287,6 +1602,9 @@ function setupMatch(themeKey, seed1, seed2, initialWind, name1, name2) {
 
     document.getElementById('p1-label').innerText = name1;
     document.getElementById('p2-label').innerText = name2;
+    document.getElementById('heal-p2').style.display = gameMode === 'local2p' ? 'inline-block' : 'none';
+    document.getElementById('heal-p1').disabled = false;
+    document.getElementById('heal-p2').disabled = false;
 
     projectiles = [];
     particles = [];
@@ -1294,16 +1612,21 @@ function setupMatch(themeKey, seed1, seed2, initialWind, name1, name2) {
     crates = [];
     lastShotPower = { p1: null, p2: null };
     lastShotAngle = { p1: null, p2: null };
-    selectedAmmo = 'normal';
-    comboState = { triple: false, boost: false, warp: false };
-    usedSkills = { triple: false, boost: false, warp: false, heal: false };
+
+    selectedSpecialAmmo = null;
+    planeSelectedThisTurn = false;
+    healedThisTurn = { p1: false, p2: false };
+    healUsedTotal = { p1: false, p2: false };
+    iceCooldown = { p1: 0, p2: 0 };
+    planeCooldown = { p1: 0, p2: 0 };
+    stealthUsedTotal = { p1: false, p2: false };
+
     turn = 'p1';
     lastShooter = 'p1';
     gameOver = false;
     wind = initialWind;
 
-    document.querySelectorAll('.chip').forEach(c => c.disabled = false);
-    selectAmmo('normal');
+    refreshActionButtonsUI();
     updateWindUI();
     updateTurnBanner();
     updateGhostMarker('p1');
@@ -1343,41 +1666,30 @@ function startLocalTimerIfNeeded() {
     }, 1000);
 }
 
-function toggleCombo(key) {
-    if (!canLocalControl() || usedSkills[key]) return;
-    playTone(620, 'sine', 0.08);
-    comboState[key] = !comboState[key];
-    document.getElementById('sk-' + key).classList.toggle('active', comboState[key]);
-}
-
-function selectAmmo(type) {
-    selectedAmmo = type;
-    ['normal', 'ice', 'digger', 'boomerang'].forEach(t => {
-        document.getElementById('ammo-' + t).classList.toggle('ammo-active', t === type);
-    });
-}
-
-function useHeal() {
-    if (!canLocalControl() || usedSkills.heal) return;
-    const active = getActiveUnit();
-    if (active.hp >= 100) return;
-    usedSkills.heal = true;
-    document.getElementById('sk-heal').disabled = true;
-    const amt = Math.min(30, 100 - active.hp);
-    active.hp += amt;
-    playTone(440, 'triangle', 0.25, 0.2, 880);
-    spawnParticles(active.x, active.y - 25, '#34d399', 20);
-    addFloatingText(active.x, active.y - 60, `+${amt}`, '#34d399');
-    syncUI();
-}
-
 const keys = { left: false, right: false, up: false, down: false };
 let isCharging = false;
 let power = 0;
 
 function bindControl(id, key) {
     const el = document.getElementById(id);
-    const on = (e) => { e.preventDefault(); keys[key] = true; };
+    const on = (e) => {
+        e.preventDefault();
+        keys[key] = true;
+        if (canLocalControl()) {
+            const active = getActiveUnit();
+            if (key === 'left') {
+                active.facing = -1;
+                playSfx('move_step');
+                syncUI();
+            } else if (key === 'right') {
+                active.facing = 1;
+                playSfx('move_step');
+                syncUI();
+            } else if (key === 'up' || key === 'down') {
+                playSfx('angle_tick');
+            }
+        }
+    };
     const off = (e) => { e.preventDefault(); keys[key] = false; };
     el.addEventListener('touchstart', on);
     el.addEventListener('touchend', off);
@@ -1407,19 +1719,26 @@ function endCharge(e) {
         isCharging = false;
         const finalPower = Math.max(12, Math.round(power));
         const active = getActiveUnit();
-        const usedCombo = { ...comboState };
 
-        ['triple', 'boost', 'warp'].forEach(k => {
-            if (usedCombo[k]) {
-                usedSkills[k] = true;
-                document.getElementById('sk-' + k).disabled = true;
-                document.getElementById('sk-' + k).classList.remove('active');
-                comboState[k] = false;
-            }
-        });
+        let shotAmmo = 'normal';
+        if (selectedSpecialAmmo === 'digger' && !healedThisTurn[active.id]) {
+            shotAmmo = 'digger';
+        } else if (selectedSpecialAmmo === 'ice' && (iceCooldown[active.id] || 0) === 0) {
+            shotAmmo = 'ice';
+            iceCooldown[active.id] = 3;
+        }
 
-        launchShot(active.id, finalPower, selectedAmmo, usedCombo);
-        sendNet({ type: 'fire', shooter: active.id, shotPower: finalPower, ammo: selectedAmmo, combo: usedCombo });
+        const usePlane = planeSelectedThisTurn && (planeCooldown[active.id] || 0) === 0;
+        if (usePlane) {
+            planeCooldown[active.id] = 3;
+        }
+
+        selectedSpecialAmmo = null;
+        planeSelectedThisTurn = false;
+        refreshActionButtonsUI();
+
+        launchShot(active.id, finalPower, shotAmmo, usePlane);
+        sendNet({ type: 'fire', shooter: active.id, shotPower: finalPower, ammo: shotAmmo, isPlane: usePlane });
 
         power = 0;
         document.getElementById('power-fill').style.width = '0%';
@@ -1433,8 +1752,8 @@ fireBtn.addEventListener('mousedown', beginCharge);
 fireBtn.addEventListener('mouseup', endCharge);
 
 window.addEventListener('keydown', (e) => {
-    if (e.code === 'ArrowLeft') keys.left = true;
-    if (e.code === 'ArrowRight') keys.right = true;
+    if (e.code === 'ArrowLeft') { keys.left = true; if (canLocalControl()) getActiveUnit().facing = -1; }
+    if (e.code === 'ArrowRight') { keys.right = true; if (canLocalControl()) getActiveUnit().facing = 1; }
     if (e.code === 'ArrowUp') keys.up = true;
     if (e.code === 'ArrowDown') keys.down = true;
     if (e.code === 'Space') beginCharge();
@@ -1448,8 +1767,7 @@ window.addEventListener('keyup', (e) => {
 });
 
 function updatePowerReadout(val) {
-    const rounded = Math.round(val);
-    document.getElementById('live-power-readout').innerText = `HIZ: ${rounded}`;
+    document.getElementById('live-power-readout').innerText = `HIZ: ${Math.round(val)}`;
 }
 
 function updateGhostMarker(shooterId) {
@@ -1468,7 +1786,7 @@ function updateGhostMarker(shooterId) {
     badge.innerText = `ÖNCEKİ ${prevVal}`;
 }
 
-function launchShot(shooterId, shotPower, ammo = 'normal', combo = {}) {
+function launchShot(shooterId, shotPower, ammo = 'normal', isPlane = false) {
     const shooter = shooterId === 'p1' ? p1 : p2;
     lastShooter = shooterId;
     lastShotPower[shooterId] = Math.round(shotPower);
@@ -1477,19 +1795,13 @@ function launchShot(shooterId, shotPower, ammo = 'normal', combo = {}) {
     syncUI();
 
     turn = 'animating';
-    playTone(320, 'sawtooth', 0.22, 0.18, 110);
+    if (isPlane) playSfx('fire_plane');
+    else if (ammo === 'digger') playSfx('fire_digger');
+    else if (ammo === 'ice') playSfx('fire_ice');
+    else playSfx('fire_normal');
 
     const muzzle = shooter.getMuzzle();
-    const dmgMult = combo.boost ? 1.5 : 1;
-    const isWarp = !!combo.warp;
-
-    if (combo.triple && !isWarp) {
-        projectiles.push(new Shell(muzzle.x, muzzle.y, muzzle.angle - 4, shotPower, ammo, shooterId, dmgMult, false));
-        projectiles.push(new Shell(muzzle.x, muzzle.y, muzzle.angle, shotPower, ammo, shooterId, dmgMult, false));
-        projectiles.push(new Shell(muzzle.x, muzzle.y, muzzle.angle + 4, shotPower, ammo, shooterId, dmgMult, false));
-    } else {
-        projectiles.push(new Shell(muzzle.x, muzzle.y, muzzle.angle, shotPower, ammo, shooterId, dmgMult, isWarp));
-    }
+    projectiles.push(new Shell(muzzle.x, muzzle.y, muzzle.angle, shotPower, ammo, shooterId, isPlane));
 }
 
 function updateWindUI() {
@@ -1508,7 +1820,7 @@ function runAI() {
         const basePower = Math.sqrt((dist * GRAVITY) / Math.sin((96 * Math.PI) / 180)) / POWER_TO_SPEED;
         const windComp = -wind * p2.facing * 1.6;
         const finalPower = Math.round(Math.min(100, Math.max(20, basePower + windComp + (Math.random() * 10 - 5))));
-        launchShot('p2', finalPower, 'normal', {});
+        launchShot('p2', finalPower, 'normal', false);
     }, 850);
 }
 
@@ -1529,11 +1841,25 @@ function applyTurnTransition(nextPlayer, newWind, crateData) {
     updateWindUI();
     if (crateData) crates.push({ id: crateData.id, x: crateData.x, y: 40, kind: crateData.kind });
 
+    // Yeni tura geçen oyuncunun bekleme sürelerini, görünmezlik turunu ve tek turluk kısıtları güncelle
+    const unit = nextPlayer === 'p1' ? p1 : p2;
+    if (unit.invisibleTurns > 0) {
+        unit.invisibleTurns--;
+        if (unit.invisibleTurns === 0) {
+            addFloatingText(unit.x, unit.y - 60, 'GÖRÜNÜRLÜK DÖNDÜ', '#94a3b8');
+        }
+    }
+    if (iceCooldown[nextPlayer] > 0) iceCooldown[nextPlayer]--;
+    if (planeCooldown[nextPlayer] > 0) planeCooldown[nextPlayer]--;
+    healedThisTurn[nextPlayer] = false;
+    selectedSpecialAmmo = null;
+    planeSelectedThisTurn = false;
+
     turn = nextPlayer;
-    const unit = getActiveUnit();
     unit.fuel = 100;
     updateGhostMarker(nextPlayer);
     updateTurnBanner();
+    refreshActionButtonsUI();
 
     if (unit.frozenTurns > 0) {
         unit.frozenTurns = 0;
@@ -1570,7 +1896,7 @@ function syncUI() {
         modal.style.display = 'flex';
         title.innerText = `${(p1Won ? p1.name : p2.name).toUpperCase()} KAZANDI!`;
         sub.innerText = 'Mücadele tamamlandı.';
-        playTone(523, 'triangle', 0.4, 0.2, 1046);
+        playSfx('ui_primary');
     }
 }
 
@@ -1614,15 +1940,41 @@ function loop() {
     if (canLocalControl()) {
         const active = gameMode === 'online' ? (onlineRole === 'p1' ? p1 : p2) : getActiveUnit();
         let moved = false;
+        const now = performance.now();
 
-        if (keys.left && active.x > 30 && active.fuel > 0) { active.x -= 2.2; active.facing = -1; active.fuel -= 0.55; active.isMoving = true; moved = true; }
-        if (keys.right && active.x < W - 30 && active.fuel > 0) { active.x += 2.2; active.facing = 1; active.fuel -= 0.55; active.isMoving = true; moved = true; }
-        if (keys.up && active.angle < 85) { active.angle += 1; moved = true; }
-        if (keys.down && active.angle > 10) { active.angle -= 1; moved = true; }
+        if (keys.left) {
+            if (active.facing !== -1) { active.facing = -1; moved = true; }
+            if (active.x > 30 && active.fuel > 0) {
+                active.x -= 2.2;
+                active.fuel = Math.max(0, active.fuel - 1.45);
+                active.isMoving = true;
+                moved = true;
+                if (now - lastStepSoundTime > 160) { lastStepSoundTime = now; playSfx('move_step'); }
+            }
+        }
+        if (keys.right) {
+            if (active.facing !== 1) { active.facing = 1; moved = true; }
+            if (active.x < W - 30 && active.fuel > 0) {
+                active.x += 2.2;
+                active.fuel = Math.max(0, active.fuel - 1.45);
+                active.isMoving = true;
+                moved = true;
+                if (now - lastStepSoundTime > 160) { lastStepSoundTime = now; playSfx('move_step'); }
+            }
+        }
+        if (keys.up && active.angle < 85) {
+            active.angle += 1;
+            moved = true;
+            if (now - lastStepSoundTime > 95) { lastStepSoundTime = now; playSfx('angle_tick'); }
+        }
+        if (keys.down && active.angle > 10) {
+            active.angle -= 1;
+            moved = true;
+            if (now - lastStepSoundTime > 95) { lastStepSoundTime = now; playSfx('angle_tick'); }
+        }
 
         if (moved) {
             syncUI();
-            const now = performance.now();
             if (now - lastSentMoveTime > 60) {
                 lastSentMoveTime = now;
                 sendNet({ type: 'sync_move', player: active.id, x: active.x, angle: active.angle, facing: active.facing, fuel: active.fuel });
@@ -1678,7 +2030,7 @@ function loop() {
             if (Math.hypot(u.x - c.x, (u.y - 18) - c.y) < 30) {
                 if (c.kind === 'heal') { u.hp = Math.min(100, u.hp + 25); addFloatingText(u.x, u.y - 60, '+25 CAN', '#34d399'); }
                 else { u.fuel = 100; addFloatingText(u.x, u.y - 60, 'ENERJİ DOLDU', '#fbbf24'); }
-                playTone(700, 'sine', 0.15, 0.2, 1050);
+                playSfx('heal_use');
                 sendNet({ type: 'crate_collected', crateId: c.id, player: u.id, kind: c.kind });
                 crates.splice(i, 1);
                 syncUI();
@@ -1704,11 +2056,11 @@ function loop() {
             if (p.x < 0 || p.x > W || p.y > H) {
                 projectiles.splice(i, 1);
             } else if (hitGround || hitP2 || hitP1) {
-                if (p.isWarp) {
+                if (p.isPlane) {
                     const shooter = p.ownerId === 'p1' ? p1 : p2;
                     shooter.x = Math.max(35, Math.min(W - 35, p.x));
-                    spawnParticles(shooter.x, shooter.y - 25, '#38bdf8', 25);
-                    playTone(660, 'sine', 0.2, 0.2, 1200);
+                    spawnParticles(shooter.x, shooter.y - 25, '#34d399', 25);
+                    playSfx('plane_on');
                 } else {
                     detonate(p);
                 }
