@@ -1850,7 +1850,7 @@ function ensurePlayerIdentity() {
     if (!code) {
         const part1 = Math.floor(1000 + Math.random() * 9000);
         const part2 = Math.random().toString(36).slice(2, 6).toUpperCase();
-        code = `SB-${part1}-${part2}`;
+        code = 'SB-' + part1 + '-' + part2;
         localStorage.setItem(RECOVERY_CODE_KEY, code);
     }
     return { playerId: pid, recoveryCode: code };
@@ -1904,8 +1904,8 @@ function getCampaignStageConfig(stageNum) {
     const damageMult = Number((0.78 + s * 0.014 + (isBoss ? 0.16 : 0)).toFixed(2));
     const accuracySpread = Math.max(0.8, Number((11.5 - s * 0.21).toFixed(2)));
     const monsterName = isBoss
-        ? `👑 BOSS ${arch.title.toUpperCase()} (B${s})`
-        : `${arch.title} (B${s})`;
+        ? '👑 BOSS ' + arch.title.toUpperCase() + ' (B' + s + ')'
+        : arch.title + ' (B' + s + ')';
 
     return {
         stage: s,
@@ -2064,16 +2064,16 @@ function hideDanceLobby() {
 }
 
 function getInviteUrl() {
-    return `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(activeInviteRoomCode)}`;
+    return window.location.origin + window.location.pathname + '?room=' + encodeURIComponent(activeInviteRoomCode);
 }
 
 async function copyInviteRoomLink() {
     playSfx('ui_invite');
     const url = getInviteUrl();
-    const msg = `Oda Kodu: ${activeInviteRoomCode} • Link: ${url}`;
+    const msg = 'Oda Kodu: ' + activeInviteRoomCode + ' • Link: ' + url;
     try {
         if (navigator.clipboard) await navigator.clipboard.writeText(msg);
-        document.getElementById('status-msg').innerText = `Oda kodu (${activeInviteRoomCode}) ve link kopyalandı!`;
+        document.getElementById('status-msg').innerText = 'Oda kodu (' + activeInviteRoomCode + ') ve link kopyalandı!';
     } catch {
         document.getElementById('status-msg').innerText = msg;
     }
@@ -2082,7 +2082,7 @@ async function copyInviteRoomLink() {
 async function shareInviteRoom() {
     playSfx('ui_invite');
     const url = getInviteUrl();
-    const text = `STICK BLAST'ta kapışalım! Oda Kodu: ${activeInviteRoomCode} — Hemen katıl: ${url}`;
+    const text = "STICK BLAST'ta kapışalım! Oda Kodu: " + activeInviteRoomCode + ' — Hemen katıl: ' + url;
     if (navigator.share) {
         try {
             await navigator.share({ title: 'STICK BLAST Daveti', text, url });
@@ -2125,7 +2125,7 @@ function startVsCountdown(p1Name, p2Name, onDone) {
     const banner = document.getElementById('vs-countdown-banner');
     const digit = document.getElementById('vs-countdown-digit');
 
-    banner.innerText = `${p1Name}  ⚔️  ${p2Name}`;
+    banner.innerText = p1Name + '  ⚔️  ' + p2Name;
     overlay.style.display = 'flex';
     let step = 3;
     digit.innerText = String(step);
@@ -2224,8 +2224,8 @@ function openStageSelect() {
     const nextBtn = document.getElementById('play-next-stage-btn');
     const nextStage = Math.min(50, maxClearedStage + 1);
 
-    summary.innerText = `Geçilen Bölüm: ${maxClearedStage} / 50 • Sıradaki: Bölüm ${nextStage}`;
-    nextBtn.innerText = maxClearedStage >= 50 ? '🏆 50. Bölümü Tekrar Oyna' : `▶ Bölüm ${nextStage} Başlat`;
+    summary.innerText = 'Geçilen Bölüm: ' + maxClearedStage + ' / 50 • Sıradaki: Bölüm ' + nextStage;
+    nextBtn.innerText = maxClearedStage >= 50 ? '🏆 50. Bölümü Tekrar Oyna' : '▶ Bölüm ' + nextStage + ' Başlat';
 
     let html = '';
     for (let s = 1; s <= 50; s++) {
@@ -2240,7 +2240,7 @@ function openStageSelect() {
         if (!unlocked) cls.push('locked');
 
         const badge = isBoss ? '👑' : (cleared ? '✅' : (unlocked ? '⚔️' : '🔒'));
-        html += `<button type="button" class="${cls.join(' ')}" onclick="startCampaignStage(${s})"><span>${badge}</span><span>B${s}</span></button>`;
+        html += '<button type="button" class="' + cls.join(' ') + '" onclick="startCampaignStage(' + s + ')"><span>' + badge + '</span><span>B' + s + '</span></button>';
     }
     grid.innerHTML = html;
     document.getElementById('stage-select-modal').style.display = 'flex';
@@ -2265,7 +2265,7 @@ function startCampaignStage(stageNum) {
     const cfg = getCampaignStageConfig(currentCampaignStage);
     const myName = getNickname();
 
-    document.getElementById('conn-badge').innerText = `BÖLÜM ${cfg.stage}/50`;
+    document.getElementById('conn-badge').innerText = 'BÖLÜM ' + cfg.stage + '/50';
     document.getElementById('menu-modal').style.display = 'none';
     setupMatch(cfg.theme, cfg.seed1, cfg.seed2, cfg.initialWind, myName, cfg.monsterName, cfg);
 }
@@ -2303,19 +2303,19 @@ async function fetchLeaderboard() {
     listEl.innerHTML = '<div style="font-size:11px; color:#94a3b8; text-align:center; padding:12px;">Yükleniyor...</div>';
 
     try {
-        const res = await fetch(`./api/leaderboard?playerId=${encodeURIComponent(myIdentity.playerId)}&mode=${encodeURIComponent(activeLeaderboardTab)}`);
+        const res = await fetch('./api/leaderboard?playerId=' + encodeURIComponent(myIdentity.playerId) + '&mode=' + encodeURIComponent(activeLeaderboardTab));
         const data = await res.json();
         const rows = Array.isArray(data.top) ? data.top : [];
 
         if (activeLeaderboardTab === 'campaign') {
             if (data.me && data.me.rank) {
-                bannerEl.innerText = `Senin Sıran: #${data.me.rank} • Bölüm ${data.me.max_stage}/50 • ${data.me.wins} Galibiyet`;
+                bannerEl.innerText = 'Senin Sıran: #' + data.me.rank + ' • Bölüm ' + data.me.max_stage + '/50 • ' + data.me.wins + ' Galibiyet';
             } else {
-                bannerEl.innerText = `Yerel İlerlemen: ${maxClearedStage}/50 • İlk bölüm zaferinle tabloya gir!`;
+                bannerEl.innerText = 'Yerel İlerlemen: ' + maxClearedStage + '/50 • İlk bölüm zaferinle tabloya gir!';
             }
         } else {
             if (data.me && data.me.rank) {
-                bannerEl.innerText = `Senin Sıran: #${data.me.rank} • ${data.me.wins} Galibiyet • En İyi Seri 🔥 ${data.me.best_streak}`;
+                bannerEl.innerText = 'Senin Sıran: #' + data.me.rank + ' • ' + data.me.wins + ' Galibiyet • En İyi Seri 🔥 ' + data.me.best_streak;
             } else {
                 bannerEl.innerText = 'İlk online galibiyetinle tabloya gir!';
             }
@@ -2328,17 +2328,17 @@ async function fetchLeaderboard() {
 
         listEl.innerHTML = rows.map((item, idx) => {
             const isMe = item.player_id === myIdentity.playerId;
-            const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+            const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : '#' + (idx + 1)));
             const metricsHtml = activeLeaderboardTab === 'campaign'
-                ? `<span style="color:#c084fc;">B${item.max_stage || 0}/50</span><span style="color:#34d399;">${item.wins}G</span>`
-                : `<span style="color:#34d399;">${item.wins}G</span><span style="color:#fbbf24;">🔥${item.best_streak}</span>`;
-            return `
-                <div class="lb-row ${isMe ? 'me' : ''}">
-                    <span class="lb-rank">${medal}</span>
-                    <span class="lb-name">${escapeHtml(item.nickname)}${isMe ? ' (Sen)' : ''}</span>
-                    <span class="lb-metrics">${metricsHtml}</span>
-                </div>
-            `;
+                ? '<span style="color:#c084fc;">B' + (item.max_stage || 0) + '/50</span><span style="color:#34d399;">' + item.wins + 'G</span>'
+                : '<span style="color:#34d399;">' + item.wins + 'G</span><span style="color:#fbbf24;">🔥' + item.best_streak + '</span>';
+            return (
+                '<div class="lb-row ' + (isMe ? 'me' : '') + '">' +
+                    '<span class="lb-rank">' + medal + '</span>' +
+                    '<span class="lb-name">' + escapeHtml(item.nickname) + (isMe ? ' (Sen)' : '') + '</span>' +
+                    '<span class="lb-metrics">' + metricsHtml + '</span>' +
+                '</div>'
+            );
         }).join('');
     } catch {
         bannerEl.innerText = 'Liderlik tablosuna şu an ulaşılamıyor.';
@@ -2373,7 +2373,7 @@ async function copyMyRecoveryCode() {
     try {
         if (navigator.clipboard) await navigator.clipboard.writeText(myIdentity.recoveryCode);
         fb.style.color = '#34d399';
-        fb.innerText = `Kurtarma kodun kopyalandı: ${myIdentity.recoveryCode}`;
+        fb.innerText = 'Kurtarma kodun kopyalandı: ' + myIdentity.recoveryCode;
     } catch {
         fb.innerText = myIdentity.recoveryCode;
     }
@@ -2420,7 +2420,7 @@ async function recoverAccountByCode() {
         document.getElementById('my-recovery-code').innerText = myIdentity.recoveryCode;
         input.value = '';
         fb.style.color = '#34d399';
-        fb.innerText = `Hesap yüklendi: ${data.account.nickname} (${data.account.wins}G • B${maxClearedStage}/50)`;
+        fb.innerText = 'Hesap yüklendi: ' + data.account.nickname + ' (' + data.account.wins + 'G • B' + maxClearedStage + '/50)';
 
         if (gameMode === 'online' && socket && socket.readyState === WebSocket.OPEN) {
             sendNet({
@@ -2438,10 +2438,10 @@ async function recoverAccountByCode() {
 }
 
 function buildChallengeUrl() {
-    const base = `${window.location.origin}${window.location.pathname}`;
+    const base = window.location.origin + window.location.pathname;
     const challenger = encodeURIComponent(lastMatchSummary.winnerName || getNickname());
     const streakParam = encodeURIComponent(String(lastMatchSummary.streak || 1));
-    return `${base}?challenge=${challenger}&streak=${streakParam}`;
+    return base + '?challenge=' + challenger + '&streak=' + streakParam;
 }
 
 function buildShareCaption() {
@@ -2450,7 +2450,7 @@ function buildShareCaption() {
     const crits = lastMatchSummary.critCount;
     const streak = lastMatchSummary.streak;
     const link = buildChallengeUrl();
-    return `${name} STICK BLAST'ta ${hp} canla ve ${crits} kritik vuruşla maçı aldı! (Seri: ${streak}) Kazandım, gel sen de oyna ve beni yenmeye çalış! 🔥🎯 ${link}`;
+    return name + " STICK BLAST'ta " + hp + ' canla ve ' + crits + ' kritik vuruşla maçı aldı! (Seri: ' + streak + ') Kazandım, gel sen de oyna ve beni yenmeye çalış! 🔥🎯 ' + link;
 }
 
 async function createShareCardBlob() {
@@ -2478,16 +2478,16 @@ async function createShareCardBlob() {
 
     cctx.font = '900 52px Inter, sans-serif';
     cctx.fillStyle = '#ffffff';
-    cctx.fillText(`${lastMatchSummary.winnerName} KAZANDI!`, 600, 235);
+    cctx.fillText(lastMatchSummary.winnerName + ' KAZANDI!', 600, 235);
 
     cctx.font = '700 24px Inter, sans-serif';
     cctx.fillStyle = '#e2e8f0';
     cctx.fillText('Rüzgarı okudum, açıyı vurdum, zaferi aldım. Sıra sende!', 600, 282);
 
     const boxes = [
-        { label: 'KALAN CAN', val: `${lastMatchSummary.remainingHp} HP`, color: '#34d399' },
-        { label: 'KRİTİK VURUŞ', val: `${lastMatchSummary.critCount}`, color: '#fb7185' },
-        { label: 'SERİ', val: `🔥 ${lastMatchSummary.streak}`, color: '#fbbf24' }
+        { label: 'KALAN CAN', val: lastMatchSummary.remainingHp + ' HP', color: '#34d399' },
+        { label: 'KRİTİK VURUŞ', val: String(lastMatchSummary.critCount), color: '#fb7185' },
+        { label: 'SERİ', val: '🔥 ' + lastMatchSummary.streak, color: '#fbbf24' }
     ];
     boxes.forEach((b, idx) => {
         const bx = 215 + idx * 270;
@@ -2557,7 +2557,7 @@ async function shareVictoryCard() {
 async function copyChallengeLink() {
     playSfx('ui_invite');
     const feedback = document.getElementById('share-feedback');
-    const challengeMsg = `${lastMatchSummary.winnerName} seni STICK BLAST düellosuna davet ediyor! Serisi: ${lastMatchSummary.streak} 🔥 ${buildChallengeUrl()}`;
+    const challengeMsg = lastMatchSummary.winnerName + ' seni STICK BLAST düellosuna davet ediyor! Serisi: ' + lastMatchSummary.streak + ' 🔥 ' + buildChallengeUrl();
     try {
         if (navigator.clipboard) await navigator.clipboard.writeText(challengeMsg);
         feedback.innerText = 'Meydan okuma linki kopyalandı! Arkadaşına yapıştır.';
@@ -2624,8 +2624,8 @@ function startNewMatchWithFreshWorld() {
 
 const WS_PROTOCOL = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
 const WS_URL = window.location.port
-    ? `${WS_PROTOCOL}//${window.location.hostname || 'localhost'}:${window.location.port}`
-    : `${WS_PROTOCOL}//${window.location.hostname || 'localhost'}`;
+    ? WS_PROTOCOL + '//' + (window.location.hostname || 'localhost') + ':' + window.location.port
+    : WS_PROTOCOL + '//' + (window.location.hostname || 'localhost');
 
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
@@ -2719,11 +2719,11 @@ window.addEventListener('DOMContentLoaded', () => {
     if (invitedRoomCode) {
         const cleanCode = invitedRoomCode.trim().toUpperCase();
         document.getElementById('join-code-input').value = cleanCode;
-        document.getElementById('status-msg').innerText = `Davet odası (${cleanCode}) algılandı, bağlanılıyor...`;
+        document.getElementById('status-msg').innerText = 'Davet odası (' + cleanCode + ') algılandı, bağlanılıyor...';
         setTimeout(() => joinInvitedRoom(cleanCode), 250);
     } else if (challengedByParam) {
-        const stText = challengedStreakParam ? ` (${challengedStreakParam} Seri 🔥)` : '';
-        document.getElementById('status-msg').innerText = `${challengedByParam}${stText} sana meydan okudu! Kabul etmeye hazır mısın?`;
+        const stText = challengedStreakParam ? ' (' + challengedStreakParam + ' Seri 🔥)' : '';
+        document.getElementById('status-msg').innerText = challengedByParam + stText + ' sana meydan okudu! Kabul etmeye hazır mısın?';
     }
 
     drawAngleDial(45, 1, null);
@@ -2747,7 +2747,7 @@ function showReadyLobby(p1Name, p2Name, p1Ready, p2Ready, myReady, lobbyTimeLeft
 
     const lobbyBox = document.getElementById('ready-lobby-box');
     lobbyBox.style.display = 'flex';
-    document.getElementById('lobby-timer-label').innerText = `${lobbyTimeLeft}s`;
+    document.getElementById('lobby-timer-label').innerText = lobbyTimeLeft + 's';
     document.getElementById('lobby-p1-name').innerText = p1Name || 'Oyuncu 1';
     document.getElementById('lobby-p2-name').innerText = p2Name || 'Oyuncu 2';
 
@@ -2777,12 +2777,12 @@ function toggleLobbyReady() {
 function updateHpBarVisual(playerKey, hp, maxHp = 100) {
     const clamped = Math.max(0, Math.round(hp));
     const pct = Math.max(0, Math.min(100, (clamped / Math.max(1, maxHp)) * 100));
-    const valEl = document.getElementById(`${playerKey}-hp-val`);
-    const fillEl = document.getElementById(`${playerKey}-hp-fill`);
+    const valEl = document.getElementById(playerKey + '-hp-val');
+    const fillEl = document.getElementById(playerKey + '-hp-fill');
     if (!valEl || !fillEl) return;
 
-    valEl.innerText = `${clamped} HP`;
-    fillEl.style.width = `${pct}%`;
+    valEl.innerText = clamped + ' HP';
+    fillEl.style.width = pct + '%';
 
     if (pct > 60) {
         fillEl.style.background = 'linear-gradient(90deg, #16a34a, #22c55e)';
@@ -2816,7 +2816,7 @@ function updateFuelUI(fuelValue) {
 
 function updateTimerDisplayUI(sec) {
     const timerEl = document.getElementById('timer-display');
-    timerEl.innerText = `${sec}s`;
+    timerEl.innerText = sec + 's';
     if (!gameOver && sec > 0 && sec <= 5) {
         timerEl.classList.add('urgent');
         playSfx('countdown_tick', (6 - sec) / 5);
@@ -2895,7 +2895,7 @@ function drawAngleDial(angleDeg, facing, prevAngleDeg) {
     actx.font = '900 15px Inter, sans-serif';
     actx.fillStyle = '#f8fafc';
     actx.textAlign = 'center';
-    actx.fillText(`${angleDeg}°`, cx, cy + 23);
+    actx.fillText(angleDeg + '°', cx, cy + 23);
 }
 
 let soundEnabled = true;
@@ -3624,9 +3624,9 @@ class Stickman {
         ctx.font = '800 12.5px Inter, sans-serif';
         ctx.textAlign = 'center';
         const tags = [];
-        if (this.isInvisible) tags.push(`Görünmez ${this.invisibleTurns}T`);
+        if (this.isInvisible) tags.push('Görünmez ' + this.invisibleTurns + 'T');
         if (powerArmed[this.id]) tags.push('POWER +50%');
-        const label = this.name + (tags.length ? ` (${tags.join(' • ')})` : '');
+        const label = this.name + (tags.length ? ' (' + tags.join(' • ') + ')' : '');
         const labelY = headY - (this.isBoss ? 30 : 21);
         const tw = ctx.measureText(label).width;
 
@@ -3809,7 +3809,7 @@ function updateRageAndPowerUI() {
     const powerPctEl = document.getElementById('power-btn-pct');
 
     const deg = Math.round((curRage / 100) * 360);
-    ringEl.style.setProperty('--rage-deg', `${deg}deg`);
+    ringEl.style.setProperty('--rage-deg', deg + 'deg');
 
     if (isArmed) {
         rageLabelEl.innerText = 'POWER +50%';
@@ -3818,16 +3818,16 @@ function updateRageAndPowerUI() {
         powerBtn.classList.add('armed');
         powerPctEl.innerText = 'AKTİF!';
     } else if (curRage >= 50) {
-        rageLabelEl.innerText = `KIZGIN ${curRage}%`;
+        rageLabelEl.innerText = 'KIZGIN ' + curRage + '%';
         powerBtn.disabled = false;
         powerBtn.classList.add('ready');
         powerBtn.classList.remove('armed');
-        powerPctEl.innerText = `${curRage}%`;
+        powerPctEl.innerText = curRage + '%';
     } else {
-        rageLabelEl.innerText = `KIZGIN ${curRage}%`;
+        rageLabelEl.innerText = 'KIZGIN ' + curRage + '%';
         powerBtn.disabled = true;
         powerBtn.classList.remove('ready', 'armed');
-        powerPctEl.innerText = `${curRage}%`;
+        powerPctEl.innerText = curRage + '%';
     }
 }
 
@@ -3935,10 +3935,10 @@ function startSearchTimer(mode = 'quick') {
         searchElapsedSec++;
         const mm = String(Math.floor(searchElapsedSec / 60)).padStart(2, '0');
         const ss = String(searchElapsedSec % 60).padStart(2, '0');
-        if (elapsedEl) elapsedEl.innerText = `${mm}:${ss}`;
+        if (elapsedEl) elapsedEl.innerText = mm + ':' + ss;
 
         if (mode === 'quick') {
-            document.getElementById('status-msg').innerText = `Rakip aranıyor... (${searchElapsedSec}s) • Online arena aktif`;
+            document.getElementById('status-msg').innerText = 'Rakip aranıyor... (' + searchElapsedSec + 's) • Online arena aktif';
             if (searchElapsedSec >= 30) {
                 const warmupBox = document.getElementById('bot-warmup-box');
                 if (warmupBox) warmupBox.style.display = 'flex';
@@ -4109,7 +4109,7 @@ function connectSocket(onOpenCallback, isReconnect = false) {
             showReadyLobby(msg.players.p1, msg.players.p2, p1Ready, p2Ready, myReady, msg.timeLeft ?? 45);
         } else if (msg.type === 'lobby_timer') {
             const lbl = document.getElementById('lobby-timer-label');
-            if (lbl) lbl.innerText = `${msg.timeLeft}s`;
+            if (lbl) lbl.innerText = msg.timeLeft + 's';
         } else if (msg.type === 'error') {
             stopSearchTimer();
             hideDanceLobby();
@@ -4162,7 +4162,7 @@ function connectSocket(onOpenCallback, isReconnect = false) {
             playSfx('stealth_on');
             if (!isHiddenFromMe(target)) {
                 spawnParticles(target.x, target.y - 25, '#94a3b8', 18);
-                addFloatingText(target.x, target.y - 60, `GÖRÜNMEZ (${target.invisibleTurns}T) 👻`, '#cbd5e1');
+                addFloatingText(target.x, target.y - 60, 'GÖRÜNMEZ (' + target.invisibleTurns + 'T) 👻', '#cbd5e1');
             }
             refreshActionButtonsUI();
             syncUI();
@@ -4189,7 +4189,7 @@ function connectSocket(onOpenCallback, isReconnect = false) {
             playSfx('heal_use');
             if (!isHiddenFromMe(target)) {
                 spawnParticles(target.x, target.y - 25, '#34d399', 22);
-                addFloatingText(target.x, target.y - 60, `+${gained || 25} CAN`, '#34d399');
+                addFloatingText(target.x, target.y - 60, '+' + (gained || 25) + ' CAN', '#34d399');
             }
             refreshActionButtonsUI();
             syncUI();
@@ -4212,9 +4212,9 @@ function connectSocket(onOpenCallback, isReconnect = false) {
                 winStreak = Number(msg.standing.best_streak || winStreak);
                 localStorage.setItem(STREAK_STORAGE_KEY, String(winStreak));
                 lastMatchSummary.streak = winStreak;
-                document.getElementById('stat-streak').innerText = `🔥 ${winStreak}`;
+                document.getElementById('stat-streak').innerText = '🔥 ' + winStreak;
                 document.getElementById('modal-sub').innerText =
-                    `Liderlik tablosunda #${msg.standing.rank}. sıraya yerleştin! (${msg.standing.wins}G • En İyi Seri 🔥${msg.standing.best_streak})`;
+                    'Liderlik tablosunda #' + msg.standing.rank + '. sıraya yerleştin! (' + msg.standing.wins + 'G • En İyi Seri 🔥' + msg.standing.best_streak + ')';
             }
         } else if (msg.type === 'rematch_request') {
             const feedback = document.getElementById('share-feedback');
@@ -4293,16 +4293,16 @@ function refreshActionButtonsUI() {
 
     const iceCd = iceCooldown[ctrlId] || 0;
     iceBtn.disabled = iceCd > 0;
-    iceBtn.innerText = iceCd > 0 ? `❄️ Buz (${iceCd}T)` : '❄️ Buz (3T)';
+    iceBtn.innerText = iceCd > 0 ? '❄️ Buz (' + iceCd + 'T)' : '❄️ Buz (3T)';
     iceBtn.classList.toggle('ammo-ice-active', iceCd === 0 && selectedSpecialAmmo === 'ice');
 
     const planeCd = planeCooldown[ctrlId] || 0;
     planeBtn.disabled = planeCd > 0;
-    planeBtn.innerText = planeCd > 0 ? `✈️ Uçak (${planeCd}T)` : '✈️ Uçak (3T)';
+    planeBtn.innerText = planeCd > 0 ? '✈️ Uçak (' + planeCd + 'T)' : '✈️ Uçak (3T)';
     planeBtn.classList.toggle('active', planeCd === 0 && planeSelectedThisTurn);
 
     if (ctrlUnit && ctrlUnit.invisibleTurns > 0) {
-        stealthBtn.innerText = `👻 Görünmez (${ctrlUnit.invisibleTurns}T)`;
+        stealthBtn.innerText = '👻 Görünmez (' + ctrlUnit.invisibleTurns + 'T)';
         stealthBtn.classList.add('active');
         stealthBtn.disabled = true;
     } else if (stealthUsedTotal[ctrlId]) {
@@ -4389,7 +4389,7 @@ function useHeal() {
     unit.hp += amt;
     playSfx('heal_use');
     spawnParticles(unit.x, unit.y - 25, '#34d399', 22);
-    addFloatingText(unit.x, unit.y - 60, `+${amt} CAN (-50⚡)`, '#34d399');
+    addFloatingText(unit.x, unit.y - 60, '+' + amt + ' CAN (-50⚡)', '#34d399');
     sendNet({ type: 'use_heal' });
     refreshActionButtonsUI();
     syncUI();
@@ -4413,7 +4413,7 @@ function setupMatch(themeKey, seed1, seed2, initialWind, name1, name2, stageCfg 
     const stageTag = document.getElementById('stage-banner-tag');
     if (stageCfg) {
         stageTag.style.display = 'block';
-        stageTag.innerText = stageCfg.isBoss ? `👑 BÖLÜM ${stageCfg.stage}/50 • BOSS` : `🐉 BÖLÜM ${stageCfg.stage}/50`;
+        stageTag.innerText = stageCfg.isBoss ? '👑 BÖLÜM ' + stageCfg.stage + '/50 • BOSS' : '🐉 BÖLÜM ' + stageCfg.stage + '/50';
     } else {
         stageTag.style.display = 'none';
     }
@@ -4476,7 +4476,7 @@ function updateTurnBanner() {
         turnEl.innerText = turn === 'p1' ? 'SIRA SENDE' : 'BOT SIRASI';
         turnEl.style.color = turn === 'p1' ? 'var(--accent-blue)' : 'var(--accent-red)';
     } else {
-        turnEl.innerText = `SIRA: ${getActiveUnit().name}`;
+        turnEl.innerText = 'SIRA: ' + getActiveUnit().name;
         turnEl.style.color = turn === 'p1' ? 'var(--accent-blue)' : 'var(--accent-red)';
     }
 }
@@ -4623,7 +4623,7 @@ function syncMyGhostMarker() {
     ghostFill.style.width = clamped + '%';
     badge.style.display = 'block';
     badge.style.left = Math.max(8, Math.min(92, clamped)) + '%';
-    badge.innerText = `ÖNCEKİ ${clamped}`;
+    badge.innerText = 'ÖNCEKİ ' + clamped;
 }
 
 function launchShot(shooterId, shotPower, ammo = 'normal', isPlane = false, hasPowerBoost = false) {
@@ -4660,17 +4660,17 @@ function launchShot(shooterId, shotPower, ammo = 'normal', isPlane = false, hasP
 }
 
 function formatWindLabel(val) {
-    return val === 0 ? 'Sakin (0)' : (val > 0 ? `→ ${val}` : `← ${Math.abs(val)}`);
+    return val === 0 ? 'Sakin (0)' : (val > 0 ? '→ ' + val : '← ' + Math.abs(val));
 }
 
 function updateWindUI() {
-    document.getElementById('wind-display').innerText = `Rüzgar: ${formatWindLabel(wind)}`;
+    document.getElementById('wind-display').innerText = 'Rüzgar: ' + formatWindLabel(wind);
     const ghostEl = document.getElementById('prev-wind-ghost');
     if (previousWind === null || previousWind === undefined) {
         ghostEl.style.display = 'none';
     } else {
         ghostEl.style.display = 'block';
-        ghostEl.innerText = `Önceki Rüzgar: ${formatWindLabel(previousWind)}`;
+        ghostEl.innerText = 'Önceki Rüzgar: ' + formatWindLabel(previousWind);
     }
 }
 
@@ -4760,7 +4760,7 @@ function applyTurnTransition(nextPlayer, newWind, crateData, serverState = null,
 
     if (unit.frozenTurns > 0) {
         unit.frozenTurns = 0;
-        document.getElementById('turn-text').innerText = `${unit.name} BUZ ÇÖZÜYOR...`;
+        document.getElementById('turn-text').innerText = unit.name + ' BUZ ÇÖZÜYOR...';
         setTimeout(() => { lastShooter = nextPlayer; onProjectilesFinished(); }, 950);
         return;
     }
@@ -4816,9 +4816,9 @@ function syncUI() {
 
         triggerVictoryFinishEffect(winnerUnit);
 
-        document.getElementById('stat-hp').innerText = `${winnerUnit.hp} HP`;
-        document.getElementById('stat-crit').innerText = `${winnerCrits}`;
-        document.getElementById('stat-streak').innerText = `🔥 ${displayStreak}`;
+        document.getElementById('stat-hp').innerText = winnerUnit.hp + ' HP';
+        document.getElementById('stat-crit').innerText = String(winnerCrits);
+        document.getElementById('stat-streak').innerText = '🔥 ' + displayStreak;
 
         const modal = document.getElementById('gameover-modal');
         const title = document.getElementById('modal-title');
@@ -4833,21 +4833,21 @@ function syncUI() {
                     localStorage.setItem(MAX_STAGE_KEY, String(maxClearedStage));
                     syncCampaignStageProgress(maxClearedStage);
                 }
-                title.innerText = `BÖLÜM ${currentCampaignStage}/50 GEÇİLDİ!`;
+                title.innerText = 'BÖLÜM ' + currentCampaignStage + '/50 GEÇİLDİ!';
                 sub.innerText = currentCampaignStage < 50
-                    ? `${p2.name} alt edildi! Sıradaki bölüm kilidi açıldı.`
+                    ? p2.name + ' alt edildi! Sıradaki bölüm kilidi açıldı.'
                     : 'Tebrikler! 50 bölümün tamamını fethetmeyi başardın!';
                 rematchBtn.innerText = currentCampaignStage < 50
-                    ? `➡️ Bölüm ${currentCampaignStage + 1}'e Geç`
+                    ? "➡️ Bölüm " + (currentCampaignStage + 1) + "'e Geç"
                     : '🏆 50. Bölümü Tekrar Oyna';
             } else {
-                title.innerText = `BÖLÜM ${currentCampaignStage} KAYBEDİLDİ`;
-                sub.innerText = `${p2.name} bu turda üstün geldi. Tekrar dene!`;
-                rematchBtn.innerText = `🔄 Bölüm ${currentCampaignStage} Tekrar Dene`;
+                title.innerText = 'BÖLÜM ' + currentCampaignStage + ' KAYBEDİLDİ';
+                sub.innerText = p2.name + ' bu turda üstün geldi. Tekrar dene!';
+                rematchBtn.innerText = '🔄 Bölüm ' + currentCampaignStage + ' Tekrar Dene';
             }
         } else {
             rematchBtn.innerText = '🔄 Rövanş Oyna';
-            title.innerText = `${winnerUnit.name.toUpperCase()} KAZANDI!`;
+            title.innerText = winnerUnit.name.toUpperCase() + ' KAZANDI!';
             sub.innerText = localWon
                 ? (gameMode === 'online' ? 'Zaferin liderlik tablosuna işleniyor...' : 'Harika atış! Zafer senin.')
                 : 'Rövanşla geri dön ve skoru eşitle!';
@@ -5159,7 +5159,7 @@ function loop() {
         ctx.translate(db.x, db.y);
         ctx.scale(db.scale, db.scale);
 
-        const label = db.isCritical ? `KRİTİK! -${db.dmg}` : `-${db.dmg}`;
+        const label = db.isCritical ? 'KRİTİK! -' + db.dmg : '-' + db.dmg;
         ctx.font = db.isCritical ? '900 16px Inter, sans-serif' : '800 15px Inter, sans-serif';
         const textW = ctx.measureText(label).width;
         const boxW = Math.max(52, textW + 22);
@@ -5218,7 +5218,7 @@ self.addEventListener('fetch', (event) => {
 `;
 
 const server = http.createServer(async (req, res) => {
-    const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    const parsedUrl = new URL(req.url || '/', 'http://' + (req.headers.host || 'localhost'));
     const cleanUrl = parsedUrl.pathname;
 
     if (cleanUrl === '/api/leaderboard' && req.method === 'GET') {
@@ -5504,50 +5504,27 @@ function createLobbyMatch(roomId, p1Profile, p2Profile) {
     startLobbyTimer(match);
 }
 
-function startTurnTimer(match) {
-    clearInterval(match.timer);
+function advanceTurn(match, shooterRole) {
+    if (!match || match.phase !== 'playing') return;
+    const nextRole = shooterRole === 'p1' ? 'p2' : 'p1';
+    match.turn = nextRole;
+    match.wind = Math.floor(Math.random() * 11) - 5;
     match.timeLeft = 20;
-    broadcastMatch(match, { type: 'timer', timeLeft: match.timeLeft });
 
-    match.timer = setInterval(() => {
-        const activeMatch = rooms.get(match.id);
-        if (!activeMatch || activeMatch.phase !== 'playing') {
-            clearInterval(match.timer);
-            return;
-        }
-        if (activeMatch.turn === 'animating') return;
-
-        activeMatch.timeLeft -= 1;
-        broadcastMatch(activeMatch, { type: 'timer', timeLeft: activeMatch.timeLeft });
-
-        if (activeMatch.timeLeft <= 0) {
-            const currentTurn = activeMatch.turn;
-            const nextTurn = currentTurn === 'p1' ? 'p2' : 'p1';
-            advanceServerTurn(activeMatch, nextTurn);
-        }
-    }, 1000);
-}
-
-function advanceServerTurn(match, nextTurn) {
-    const nextPlayer = match.players[nextTurn];
-    if (nextPlayer.invisibleTurns > 0) {
-        nextPlayer.invisibleTurns -= 1;
-    }
+    const nextPlayer = match.players[nextRole];
+    if (nextPlayer.invisibleTurns > 0) nextPlayer.invisibleTurns -= 1;
     if (nextPlayer.iceCooldown > 0) nextPlayer.iceCooldown -= 1;
     if (nextPlayer.planeCooldown > 0) nextPlayer.planeCooldown -= 1;
-
     nextPlayer.healedThisTurn = false;
     nextPlayer.fuel = 100;
-    match.turn = nextTurn;
-    match.wind = Math.floor(Math.random() * 11) - 5;
 
     const crate = Math.random() < 0.45
-        ? { id: Date.now() + Math.floor(Math.random() * 999), x: Math.floor(260 + Math.random() * 680), kind: Math.random() < 0.5 ? 'heal' : 'energy' }
+        ? { id: Date.now(), x: Math.floor(260 + Math.random() * 680), kind: Math.random() < 0.5 ? 'heal' : 'energy' }
         : null;
 
     broadcastMatch(match, {
         type: 'next_turn',
-        turn: nextTurn,
+        turn: nextRole,
         wind: match.wind,
         crate,
         state: {
@@ -5564,55 +5541,24 @@ function advanceServerTurn(match, nextTurn) {
     startTurnTimer(match);
 }
 
-function cleanupClientFromQueueOrRoom(ws) {
-    if (quickMatchQueue && quickMatchQueue.ws === ws) {
-        quickMatchQueue = null;
-    }
+function startTurnTimer(match) {
+    clearInterval(match.timer);
+    match.timeLeft = 20;
+    broadcastMatch(match, { type: 'timer', timeLeft: match.timeLeft });
 
-    if (ws.inviteRoomCode) {
-        const inviteWaiter = rooms.get('invite_' + ws.inviteRoomCode);
-        if (inviteWaiter && inviteWaiter.ws === ws) {
-            rooms.delete('invite_' + ws.inviteRoomCode);
+    match.timer = setInterval(() => {
+        const activeMatch = rooms.get(match.id);
+        if (!activeMatch || activeMatch.phase !== 'playing') {
+            clearInterval(match.timer);
+            return;
         }
-        ws.inviteRoomCode = null;
-    }
+        activeMatch.timeLeft -= 1;
+        broadcastMatch(activeMatch, { type: 'timer', timeLeft: activeMatch.timeLeft });
 
-    if (ws.matchId) {
-        const match = rooms.get(ws.matchId);
-        if (match && ws.role && match.players[ws.role]) {
-            const pState = match.players[ws.role];
-            pState.ws = null;
-            const oppRole = ws.role === 'p1' ? 'p2' : 'p1';
-            const oppState = match.players[oppRole];
-
-            if (match.phase === 'lobby') {
-                clearInterval(match.timer);
-                rooms.delete(match.id);
-                if (oppState && oppState.ws) {
-                    oppState.ws.matchId = null;
-                    oppState.ws.role = null;
-                    safeSend(oppState.ws, { type: 'error', message: 'Diğer oyuncu lobiden ayrıldı.' });
-                }
-                return;
-            }
-
-            if (oppState && oppState.ws) {
-                safeSend(oppState.ws, { type: 'opponent_reconnecting' });
-            }
-
-            pState.disconnectTimer = setTimeout(() => {
-                if (!pState.ws && rooms.has(match.id)) {
-                    clearInterval(match.timer);
-                    rooms.delete(match.id);
-                    if (oppState && oppState.ws) {
-                        oppState.ws.matchId = null;
-                        oppState.ws.role = null;
-                        safeSend(oppState.ws, { type: 'opponent_left' });
-                    }
-                }
-            }, 15000);
+        if (activeMatch.timeLeft <= 0) {
+            advanceTurn(activeMatch, activeMatch.turn);
         }
-    }
+    }, 1000);
 }
 
 wss.on('connection', (ws) => {
@@ -5624,245 +5570,228 @@ wss.on('connection', (ws) => {
             return;
         }
 
+        if (msg.type === 'reconnect_match') {
+            const match = rooms.get(msg.roomId);
+            if (!match || match.phase !== 'playing') return;
+            const role = ['p1', 'p2'].find((r) => match.players[r].token === msg.token);
+            if (!role) return;
+
+            const player = match.players[role];
+            if (player.disconnectTimer) {
+                clearTimeout(player.disconnectTimer);
+                player.disconnectTimer = null;
+            }
+            player.ws = ws;
+            ws.matchId = match.id;
+            ws.role = role;
+
+            safeSend(ws, {
+                type: 'reconnected',
+                turn: match.turn,
+                wind: match.wind,
+                timeLeft: match.timeLeft
+            });
+
+            const otherRole = role === 'p1' ? 'p2' : 'p1';
+            safeSend(match.players[otherRole].ws, { type: 'opponent_reconnected' });
+            return;
+        }
+
         if (msg.type === 'quick_match') {
-            cleanupClientFromQueueOrRoom(ws);
-            const playerProfile = {
+            const profile = {
                 ws,
                 name: (msg.name || 'Oyuncu').trim().slice(0, 12),
                 playerId: msg.playerId || '',
                 recoveryCode: msg.recoveryCode || ''
             };
-
-            if (quickMatchQueue && quickMatchQueue.ws && quickMatchQueue.ws.readyState === WebSocket.OPEN && quickMatchQueue.ws !== ws) {
-                const waiter = quickMatchQueue;
+            if (quickMatchQueue && quickMatchQueue.ws !== ws && quickMatchQueue.ws.readyState === WebSocket.OPEN) {
+                const p1Profile = quickMatchQueue;
                 quickMatchQueue = null;
-                const roomId = 'qm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-                createLobbyMatch(roomId, waiter, playerProfile);
+                const matchId = 'match_' + crypto.randomBytes(4).toString('hex');
+                createLobbyMatch(matchId, p1Profile, profile);
             } else {
-                quickMatchQueue = playerProfile;
+                quickMatchQueue = profile;
                 safeSend(ws, { type: 'searching' });
             }
             return;
         }
 
         if (msg.type === 'join_room') {
-            cleanupClientFromQueueOrRoom(ws);
-            const roomCode = (msg.room || '').trim().toUpperCase();
-            if (!roomCode) return;
-
-            const playerProfile = {
+            const code = (msg.room || '').trim().toUpperCase();
+            if (!code) return;
+            const roomKey = 'room_' + code;
+            const existing = rooms.get(roomKey);
+            const profile = {
                 ws,
                 name: (msg.name || 'Oyuncu').trim().slice(0, 12),
                 playerId: msg.playerId || '',
                 recoveryCode: msg.recoveryCode || ''
             };
 
-            const inviteKey = 'invite_' + roomCode;
-            const existing = rooms.get(inviteKey);
-
             if (!existing) {
-                ws.inviteRoomCode = roomCode;
-                rooms.set(inviteKey, playerProfile);
-                safeSend(ws, { type: 'waiting_room', role: 'p1', room: roomCode });
-            } else if (existing.ws && existing.ws.readyState === WebSocket.OPEN && existing.ws !== ws) {
-                rooms.delete(inviteKey);
-                existing.ws.inviteRoomCode = null;
-                createLobbyMatch('room_' + roomCode, existing, playerProfile);
+                rooms.set(roomKey, {
+                    id: roomKey,
+                    phase: 'waiting_invite',
+                    hostProfile: profile
+                });
+                ws.waitingRoomKey = roomKey;
+                safeSend(ws, { type: 'waiting_room', role: 'p1', room: code });
+            } else if (existing.phase === 'waiting_invite') {
+                rooms.delete(roomKey);
+                createLobbyMatch(roomKey, existing.hostProfile, profile);
+            } else {
+                safeSend(ws, { type: 'error', message: 'Bu davet odası dolu veya süresi geçmiş.' });
             }
             return;
         }
 
         if (msg.type === 'player_ready') {
-            const match = ws.matchId ? rooms.get(ws.matchId) : null;
+            const match = rooms.get(ws.matchId);
             if (!match || match.phase !== 'lobby' || !ws.role) return;
-
-            const pState = match.players[ws.role];
-            if (!pState) return;
-            pState.ready = !!msg.ready;
-
-            sendLobbySnapshot(match);
+            const player = match.players[ws.role];
+            player.ready = !!msg.ready;
 
             if (match.players.p1.ready && match.players.p2.ready) {
                 beginActiveMatch(match);
+            } else {
+                sendLobbySnapshot(match);
             }
-            return;
-        }
-
-        if (msg.type === 'reconnect_match') {
-            const match = msg.roomId ? rooms.get(msg.roomId) : null;
-            if (!match) {
-                safeSend(ws, { type: 'error', message: 'Oda sona erdi.' });
-                return;
-            }
-            for (const role of ['p1', 'p2']) {
-                const pState = match.players[role];
-                if (pState && pState.token === msg.token) {
-                    clearTimeout(pState.disconnectTimer);
-                    pState.ws = ws;
-                    ws.matchId = match.id;
-                    ws.role = role;
-                    safeSend(ws, {
-                        type: 'reconnected',
-                        role,
-                        turn: match.turn,
-                        wind: match.wind,
-                        timeLeft: match.timeLeft
-                    });
-                    const oppRole = role === 'p1' ? 'p2' : 'p1';
-                    const oppState = match.players[oppRole];
-                    if (oppState && oppState.ws) {
-                        safeSend(oppState.ws, { type: 'opponent_reconnected' });
-                    }
-                    return;
-                }
-            }
-            safeSend(ws, { type: 'error', message: 'Yeniden bağlanma jetonu geçersiz.' });
             return;
         }
 
         if (msg.type === 'update_profile') {
-            const match = ws.matchId ? rooms.get(ws.matchId) : null;
+            const match = rooms.get(ws.matchId);
             if (match && ws.role && match.players[ws.role]) {
-                const pState = match.players[ws.role];
-                if (msg.name) pState.name = String(msg.name).trim().slice(0, 12);
-                if (msg.playerId) pState.playerId = String(msg.playerId);
-                if (msg.recoveryCode) pState.recoveryCode = String(msg.recoveryCode);
+                const p = match.players[ws.role];
+                if (msg.name) p.name = String(msg.name).trim().slice(0, 12);
+                if (msg.playerId) p.playerId = String(msg.playerId);
+                if (msg.recoveryCode) p.recoveryCode = String(msg.recoveryCode);
             }
             return;
         }
 
         if (msg.type === 'cancel_search') {
-            cleanupClientFromQueueOrRoom(ws);
-            return;
-        }
-
-        const match = ws.matchId ? rooms.get(ws.matchId) : null;
-        if (!match || match.phase !== 'playing') return;
-
-        if (msg.type === 'sync_move') {
-            const oppRole = ws.role === 'p1' ? 'p2' : 'p1';
-            safeSend(match.players[oppRole].ws, { ...msg, player: ws.role });
-            return;
-        }
-
-        if (msg.type === 'activate_stealth') {
-            const pState = match.players[ws.role];
-            if (!pState || pState.stealthUsedTotal) return;
-            pState.stealthUsedTotal = true;
-            pState.invisibleTurns = 2;
-            broadcastMatch(match, {
-                type: 'activate_stealth',
-                player: ws.role,
-                invisibleTurns: 2
-            });
-            return;
-        }
-
-        if (msg.type === 'activate_power') {
-            const pState = match.players[ws.role];
-            if (!pState || pState.rage < 50 || pState.powerArmed) return;
-            pState.rage = 0;
-            pState.powerArmed = true;
-            broadcastMatch(match, {
-                type: 'activate_power',
-                player: ws.role
-            });
-            return;
-        }
-
-        if (msg.type === 'use_heal') {
-            const pState = match.players[ws.role];
-            if (!pState || pState.healUsedTotal || pState.hp >= 100 || pState.fuel < 50) return;
-            pState.fuel = Math.max(0, pState.fuel - 50);
-            pState.healUsedTotal = true;
-            pState.healedThisTurn = true;
-            pState.hp = Math.min(100, pState.hp + 25);
-
-            broadcastMatch(match, {
-                type: 'use_heal',
-                player: ws.role,
-                hp: pState.hp,
-                fuel: pState.fuel
-            });
-            return;
-        }
-
-        if (msg.type === 'fire') {
-            const pState = match.players[ws.role];
-            let hasBoost = false;
-            if (pState) {
-                hasBoost = !!pState.powerArmed || !!msg.powerBoost;
-                pState.powerArmed = false;
-                if (msg.powerBoost && pState.rage >= 50) pState.rage = 0;
+            if (quickMatchQueue && quickMatchQueue.ws === ws) quickMatchQueue = null;
+            if (ws.waitingRoomKey) {
+                const r = rooms.get(ws.waitingRoomKey);
+                if (r && r.phase === 'waiting_invite') rooms.delete(ws.waitingRoomKey);
+                ws.waitingRoomKey = null;
             }
-
-            match.turn = 'animating';
-            const oppRole = ws.role === 'p1' ? 'p2' : 'p1';
-            safeSend(match.players[oppRole].ws, {
-                type: 'fire',
-                shooter: ws.role,
-                shotPower: msg.shotPower,
-                ammo: msg.ammo,
-                isPlane: msg.isPlane,
-                powerBoost: hasBoost
-            });
             return;
         }
 
-        if (msg.type === 'turn_resolved') {
-            if (match.turn !== 'animating') return;
-            const nextTurn = msg.shooter === 'p1' ? 'p2' : 'p1';
-            advanceServerTurn(match, nextTurn);
-            return;
-        }
+        const match = rooms.get(ws.matchId);
+        if (!match || !ws.role) return;
+        const otherRole = ws.role === 'p1' ? 'p2' : 'p1';
+        const otherWs = match.players[otherRole] && match.players[otherRole].ws;
 
-        if (msg.type === 'match_end') {
-            const winnerRole = msg.winnerRole === 'p2' ? 'p2' : 'p1';
-            const winnerState = match.players[winnerRole];
-            if (winnerState && !winnerState.winRecorded && winnerState.playerId) {
-                winnerState.winRecorded = true;
-                try {
-                    const standing = await recordWinToLeaderboard({
-                        playerId: winnerState.playerId,
-                        nickname: winnerState.name,
-                        recoveryCode: winnerState.recoveryCode,
-                        reportedStreak: msg.streak || 1
-                    });
-                    if (standing && winnerState.ws) {
-                        safeSend(winnerState.ws, {
-                            type: 'leaderboard_updated',
-                            winnerRole,
-                            standing
-                        });
-                    }
-                } catch (err) {
-                    console.error('Leaderboard save error:', err.message);
+        if (msg.type === 'sync_move' || msg.type === 'fire') {
+            if (msg.type === 'fire') {
+                clearInterval(match.timer);
+                if (msg.powerBoost) {
+                    match.players[ws.role].powerArmed = true;
+                    match.players[ws.role].rage = 0;
                 }
             }
-            return;
-        }
+            safeSend(otherWs, msg);
+        } else if (msg.type === 'activate_stealth') {
+            const player = match.players[ws.role];
+            if (player.stealthUsedTotal || player.invisibleTurns > 0) return;
+            player.stealthUsedTotal = true;
+            player.invisibleTurns = 2;
+            broadcastMatch(match, { type: 'activate_stealth', player: ws.role, invisibleTurns: 2 });
+        } else if (msg.type === 'activate_power') {
+            const player = match.players[ws.role];
+            if (player.rage < 50 || player.powerArmed) return;
+            player.rage = 0;
+            player.powerArmed = true;
+            broadcastMatch(match, { type: 'activate_power', player: ws.role });
+        } else if (msg.type === 'use_heal') {
+            const player = match.players[ws.role];
+            if (player.healUsedTotal || player.hp >= 100 || player.fuel < 50) return;
+            player.fuel = Math.max(0, player.fuel - 50);
+            player.healUsedTotal = true;
+            player.healedThisTurn = true;
+            player.hp = Math.min(100, player.hp + 25);
+            broadcastMatch(match, { type: 'use_heal', player: ws.role, hp: player.hp, fuel: player.fuel });
+        } else if (msg.type === 'turn_resolved') {
+            advanceTurn(match, ws.role);
+        } else if (msg.type === 'crate_collected') {
+            safeSend(otherWs, msg);
+        } else if (msg.type === 'match_end') {
+            clearInterval(match.timer);
+            match.phase = 'finished';
+            const winnerRole = msg.winnerRole === 'p2' ? 'p2' : 'p1';
+            const winnerPlayer = match.players[winnerRole];
 
-        if (msg.type === 'rematch_request') {
-            const pState = match.players[ws.role];
-            if (!pState) return;
-            pState.rematchReady = true;
-
-            const oppRole = ws.role === 'p1' ? 'p2' : 'p1';
-            const oppState = match.players[oppRole];
-
-            if (oppState && oppState.rematchReady) {
+            if (winnerPlayer && winnerPlayer.playerId && !winnerPlayer.winRecorded) {
+                winnerPlayer.winRecorded = true;
+                try {
+                    const standing = await recordWinToLeaderboard({
+                        playerId: winnerPlayer.playerId,
+                        nickname: winnerPlayer.name,
+                        recoveryCode: winnerPlayer.recoveryCode,
+                        reportedStreak: msg.streak
+                    });
+                    safeSend(winnerPlayer.ws, {
+                        type: 'leaderboard_updated',
+                        winnerRole,
+                        standing
+                    });
+                } catch (err) {
+                    console.error('Failed to record win:', err.message);
+                }
+            }
+        } else if (msg.type === 'rematch_request') {
+            match.players[ws.role].rematchReady = true;
+            if (match.players.p1.rematchReady && match.players.p2.rematchReady) {
                 resetMatchForRematch(match);
-            } else if (oppState && oppState.ws) {
-                safeSend(oppState.ws, { type: 'rematch_request' });
+            } else {
+                safeSend(otherWs, { type: 'rematch_request' });
             }
         }
     });
 
     ws.on('close', () => {
-        cleanupClientFromQueueOrRoom(ws);
+        if (quickMatchQueue && quickMatchQueue.ws === ws) quickMatchQueue = null;
+        if (ws.waitingRoomKey) {
+            const r = rooms.get(ws.waitingRoomKey);
+            if (r && r.phase === 'waiting_invite') rooms.delete(ws.waitingRoomKey);
+        }
+
+        const match = rooms.get(ws.matchId);
+        if (match && ws.role && match.players[ws.role]) {
+            const disconnectedPlayer = match.players[ws.role];
+            const otherRole = ws.role === 'p1' ? 'p2' : 'p1';
+            const otherPlayer = match.players[otherRole];
+
+            if (match.phase === 'lobby') {
+                clearInterval(match.timer);
+                safeSend(otherPlayer && otherPlayer.ws, { type: 'error', message: 'Rakip lobiden ayrıldı.' });
+                rooms.delete(match.id);
+                return;
+            }
+
+            if (match.phase === 'playing') {
+                safeSend(otherPlayer && otherPlayer.ws, { type: 'opponent_reconnecting' });
+                disconnectedPlayer.disconnectTimer = setTimeout(() => {
+                    const activeMatch = rooms.get(match.id);
+                    if (!activeMatch) return;
+                    clearInterval(activeMatch.timer);
+                    safeSend(otherPlayer && otherPlayer.ws, { type: 'opponent_left' });
+                    rooms.delete(match.id);
+                }, 15000);
+                return;
+            }
+
+            clearInterval(match.timer);
+            safeSend(otherPlayer && otherPlayer.ws, { type: 'opponent_left' });
+            rooms.delete(match.id);
+        }
     });
 });
 
 server.listen(PORT, () => {
-    console.log(`STICK BLAST sunucusu http://localhost:${PORT} üzerinde çalışıyor (Supabase: ${hasSupabaseConfig() ? 'AKTİF' : 'BELLEK/YEDEK'})`);
+    console.log('STICK BLAST sunucusu http://localhost:' + PORT + ' üzerinde çalışıyor');
+    console.log('Liderlik Tablosu Depolaması:', hasSupabaseConfig() ? 'Supabase Aktif' : 'Bellek (Geçici)');
 });
