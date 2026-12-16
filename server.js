@@ -5,12 +5,185 @@ const crypto = require('crypto');
 const WebSocket = require('ws');
 
 const PORT = process.env.PORT || 3000;
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const THEMES = ['cyber', 'desert', 'glacier'];
 
-const server = http.createServer((req, res) => {
-    const cleanUrl = (req.url || '/').split('?')[0];
-    let filePath = path.join(__dirname, 'index.html');
+const fallbackLeaderboard = new Map();
 
+function hasSupabaseConfig() {
+    return Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY);
+}
+
+async function sbRequest(endpoint, options = {}) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${endpoint}`, {
+        ...options,
+        headers: {
+            apikey: SUPABASE_SERVICE_ROLE_KEY,
+            Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+            'Content-Type': 'application/json',
+            ...(options.headers || {})
+        }
+    });
+    if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        throw new Error(`Supabase error ${res.status}: ${txt}`);
+    }
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+}
+
+function generateRecoveryCode() {
+    const digits = Math.floor(1000 + Math.random() * 9000);
+    const chars = crypto.randomBytes(2).toString('hex').toUpperCase();
+    return `SB-${digits}-${chars}`;
+}
+
+async function getAllLeaderboardRows() {
+    if (hasSupabaseConfig()) {
+        const data = await sbRequest('leaderboard?select=player_id,nickname,wins,best_streak,recovery_code,updated_at&order=wins.desc,best_streak.desc,updated_at.asc&limit=50');
+        return Array.isArray(data) ? data : [];
+    }
+    return Array.from(fallbackLeaderboard.values()).sort((a, b) => {
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        if (b.best_streak !== a.best_streak) return b.best_streak - a.best_streak;
+        return new Date(a.updated_at) - new Date(b.updated_at);
+    });
+}
+
+async function recordWinToLeaderboard({ playerId, nickname, recoveryCode, streak }) {
+    const cleanId = String(playerId || '').trim();
+    if (!cleanId) return null;
+    const cleanNick = String(nickname || 'Oyuncu').trim().slice(0, 14) || 'Oyuncu';
+    const cleanCode = String(recoveryCode || '').trim().toUpperCase() || generateRecoveryCode();
+    const safeStreak = Math.max(1, Number(streak) || 1);
+    const nowIso = new Date().toISOString();
+
+    if (hasSupabaseConfig()) {
+        const existingRows = await sbRequest(`leaderboard?player_id=eq.${encodeURIComponent(cleanId)}&select=*`);
+        const existing = Array.isArray(existingRows) && existingRows[0] ? existingRows[0] : null;
+
+        if (existing) {
+            const nextWins = Number(existing.wins || 0) + 1;
+            const nextBestStreak = Math.max(Number(existing.best_streak || 0), safeStreak);
+            await sbRequest(`leaderboard?player_id=eq.${encodeURIComponent(cleanId)}`, {
+                method: 'PATCH',
+                headers: { Prefer: 'return=minimal' },
+                body: JSON.stringify({
+                    nickname: cleanNick,
+                    wins: nextWins,
+                    best_streak: nextBestStreak,
+                    updated_at: nowIso
+                })
+            });
+            return { ...existing, nickname: cleanNick, wins: nextWins, best_streak: nextBestStreak };
+        }
+
+        const payload = {
+            player_id: cleanId,
+            nickname: cleanNick,
+            wins: 1,
+            best_streak: safeStreak,
+            recovery_code: cleanCode,
+            updated_at: nowIso
+        };
+        await sbRequest('leaderboard', {
+            method: 'POST',
+            headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify(payload)
+        });
+        return payload;
+    }
+
+    const prev = fallbackLeaderboard.get(cleanId);
+    const record = {
+        player_id: cleanId,
+        nickname: cleanNick,
+        wins: (prev ? prev.wins : 0) + 1,
+        best_streak: Math.max(prev ? prev.best_streak : 0, safeStreak),
+        recovery_code: prev ? prev.recovery_code : cleanCode,
+        updated_at: nowIso
+    };
+    fallbackLeaderboard.set(cleanId, record);
+    return record;
+}
+
+async function findAccountByRecoveryCode(code) {
+    const cleanCode = String(code || '').trim().toUpperCase();
+    if (!cleanCode) return null;
+
+    if (hasSupabaseConfig()) {
+        const rows = await sbRequest(`leaderboard?recovery_code=eq.${encodeURIComponent(cleanCode)}&select=player_id,nickname,wins,best_streak,recovery_code&limit=1`);
+        return Array.isArray(rows) && rows[0] ? rows[0] : null;
+    }
+    return Array.from(fallbackLeaderboard.values()).find((r) => r.recovery_code === cleanCode) || null;
+}
+
+function readJsonBody(req) {
+    return new Promise((resolve, reject) => {
+        let body = '';
+        req.on('data', (chunk) => {
+            body += chunk.toString();
+            if (body.length > 16384) reject(new Error('Body too large'));
+        });
+        req.on('end', () => {
+            try {
+                resolve(body ? JSON.parse(body) : {});
+            } catch (err) {
+                reject(err);
+            }
+        });
+        req.on('error', reject);
+    });
+}
+
+const server = http.createServer(async (req, res) => {
+    const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    const cleanUrl = parsedUrl.pathname;
+
+    if (cleanUrl === '/api/leaderboard' && req.method === 'GET') {
+        try {
+            const rows = await getAllLeaderboardRows();
+            const playerId = parsedUrl.searchParams.get('playerId') || '';
+            const myIndex = playerId ? rows.findIndex((r) => r.player_id === playerId) : -1;
+            const me = myIndex >= 0
+                ? {
+                    rank: myIndex + 1,
+                    wins: rows[myIndex].wins,
+                    best_streak: rows[myIndex].best_streak
+                }
+                : null;
+
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ top: rows.slice(0, 10), me }));
+        } catch (err) {
+            console.error('Leaderboard GET error:', err.message);
+            res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ top: [], me: null }));
+        }
+        return;
+    }
+
+    if (cleanUrl === '/api/recover' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const account = await findAccountByRecoveryCode(body.recoveryCode);
+            if (!account) {
+                res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+                res.end(JSON.stringify({ error: 'Bu kurtarma koduna ait profil bulunamadı.' }));
+                return;
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ account }));
+        } catch (err) {
+            console.error('Recover POST error:', err.message);
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ error: 'Geçersiz istek.' }));
+        }
+        return;
+    }
+
+    let filePath = path.join(__dirname, 'index.html');
     if (cleanUrl !== '/' && cleanUrl !== '/index.html') {
         const candidate = path.join(__dirname, cleanUrl);
         if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
@@ -38,13 +211,16 @@ const wss = new WebSocket.Server({ server });
 let quickMatchQueue = null;
 const rooms = new Map();
 
-function createPlayerState(ws, role, name) {
+function createPlayerState(ws, role, profile = {}) {
     return {
         ws,
         role,
+        playerId: profile.playerId || '',
+        recoveryCode: profile.recoveryCode || '',
         token: crypto.randomBytes(12).toString('hex'),
         disconnectTimer: null,
-        name: name || (role === 'p1' ? 'Oyuncu 1' : 'Oyuncu 2'),
+        name: profile.name || (role === 'p1' ? 'Oyuncu 1' : 'Oyuncu 2'),
+        ready: false,
         hp: 100,
         fuel: 100,
         rage: 0,
@@ -55,8 +231,77 @@ function createPlayerState(ws, role, name) {
         healedThisTurn: false,
         healUsedTotal: false,
         stealthUsedTotal: false,
-        rematchReady: false
+        rematchReady: false,
+        winRecorded: false
     };
+}
+
+function safeSend(ws, data) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(data));
+    }
+}
+
+function broadcastMatch(match, data) {
+    safeSend(match.players.p1.ws, data);
+    safeSend(match.players.p2.ws, data);
+}
+
+function sendLobbySnapshot(match) {
+    const payload = {
+        type: 'lobby_state',
+        roomId: match.id,
+        players: {
+            p1: match.players.p1.name,
+            p2: match.players.p2.name
+        },
+        ready: {
+            p1: !!match.players.p1.ready,
+            p2: !!match.players.p2.ready
+        }
+    };
+    safeSend(match.players.p1.ws, { ...payload, yourRole: 'p1' });
+    safeSend(match.players.p2.ws, { ...payload, yourRole: 'p2' });
+}
+
+function beginActiveMatch(match) {
+    clearInterval(match.timer);
+    match.phase = 'playing';
+    match.turn = 'p1';
+    match.timeLeft = 20;
+    match.players.p1.winRecorded = false;
+    match.players.p2.winRecorded = false;
+
+    const playersInfo = [
+        { role: 'p1', name: match.players.p1.name },
+        { role: 'p2', name: match.players.p2.name }
+    ];
+
+    safeSend(match.players.p1.ws, {
+        type: 'match_start',
+        roomId: match.id,
+        yourRole: 'p1',
+        reconnectToken: match.players.p1.token,
+        theme: match.theme,
+        seed1: match.seed1,
+        seed2: match.seed2,
+        wind: match.wind,
+        players: playersInfo
+    });
+
+    safeSend(match.players.p2.ws, {
+        type: 'match_start',
+        roomId: match.id,
+        yourRole: 'p2',
+        reconnectToken: match.players.p2.token,
+        theme: match.theme,
+        seed1: match.seed1,
+        seed2: match.seed2,
+        wind: match.wind,
+        players: playersInfo
+    });
+
+    startTurnTimer(match);
 }
 
 function resetMatchForRematch(match) {
@@ -67,6 +312,7 @@ function resetMatchForRematch(match) {
     match.wind = Math.floor(Math.random() * 11) - 5;
     match.turn = 'p1';
     match.timeLeft = 20;
+    match.phase = 'playing';
 
     ['p1', 'p2'].forEach((role) => {
         const p = match.players[role];
@@ -81,6 +327,7 @@ function resetMatchForRematch(match) {
         p.healUsedTotal = false;
         p.stealthUsedTotal = false;
         p.rematchReady = false;
+        p.winRecorded = false;
     });
 
     broadcastMatch(match, {
@@ -94,12 +341,13 @@ function resetMatchForRematch(match) {
     startTurnTimer(match);
 }
 
-function createMatch(roomId, p1Socket, p1Name, p2Socket, p2Name) {
-    const p1 = createPlayerState(p1Socket, 'p1', p1Name);
-    const p2 = createPlayerState(p2Socket, 'p2', p2Name);
+function createLobbyMatch(roomId, p1Profile, p2Profile) {
+    const p1 = createPlayerState(p1Profile.ws, 'p1', p1Profile);
+    const p2 = createPlayerState(p2Profile.ws, 'p2', p2Profile);
 
     const match = {
         id: roomId,
+        phase: 'lobby',
         theme: THEMES[Math.floor(Math.random() * THEMES.length)],
         seed1: Number((Math.random() * Math.PI * 2).toFixed(4)),
         seed2: Number((Math.random() * Math.PI * 2).toFixed(4)),
@@ -110,54 +358,13 @@ function createMatch(roomId, p1Socket, p1Name, p2Socket, p2Name) {
         players: { p1, p2 }
     };
 
-    p1Socket.matchId = roomId;
-    p1Socket.role = 'p1';
-    p2Socket.matchId = roomId;
-    p2Socket.role = 'p2';
+    p1.ws.matchId = roomId;
+    p1.ws.role = 'p1';
+    p2.ws.matchId = roomId;
+    p2.ws.role = 'p2';
 
     rooms.set(roomId, match);
-
-    const playersInfo = [
-        { role: 'p1', name: p1.name },
-        { role: 'p2', name: p2.name }
-    ];
-
-    safeSend(p1.ws, {
-        type: 'match_start',
-        roomId,
-        yourRole: 'p1',
-        reconnectToken: p1.token,
-        theme: match.theme,
-        seed1: match.seed1,
-        seed2: match.seed2,
-        wind: match.wind,
-        players: playersInfo
-    });
-
-    safeSend(p2.ws, {
-        type: 'match_start',
-        roomId,
-        yourRole: 'p2',
-        reconnectToken: p2.token,
-        theme: match.theme,
-        seed1: match.seed1,
-        seed2: match.seed2,
-        wind: match.wind,
-        players: playersInfo
-    });
-
-    startTurnTimer(match);
-}
-
-function safeSend(ws, data) {
-    if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify(data));
-    }
-}
-
-function broadcastMatch(match, data) {
-    safeSend(match.players.p1.ws, data);
-    safeSend(match.players.p2.ws, data);
+    sendLobbySnapshot(match);
 }
 
 function startTurnTimer(match) {
@@ -167,7 +374,7 @@ function startTurnTimer(match) {
 
     match.timer = setInterval(() => {
         const activeMatch = rooms.get(match.id);
-        if (!activeMatch) {
+        if (!activeMatch || activeMatch.phase !== 'playing') {
             clearInterval(match.timer);
             return;
         }
@@ -186,15 +393,9 @@ function advanceTurn(match) {
     const nextRole = match.turn === 'p1' ? 'p2' : 'p1';
     const nextPlayer = match.players[nextRole];
 
-    if (nextPlayer.invisibleTurns > 0) {
-        nextPlayer.invisibleTurns -= 1;
-    }
-    if (nextPlayer.iceCooldown > 0) {
-        nextPlayer.iceCooldown -= 1;
-    }
-    if (nextPlayer.planeCooldown > 0) {
-        nextPlayer.planeCooldown -= 1;
-    }
+    if (nextPlayer.invisibleTurns > 0) nextPlayer.invisibleTurns -= 1;
+    if (nextPlayer.iceCooldown > 0) nextPlayer.iceCooldown -= 1;
+    if (nextPlayer.planeCooldown > 0) nextPlayer.planeCooldown -= 1;
 
     nextPlayer.healedThisTurn = false;
     nextPlayer.fuel = 100;
@@ -246,6 +447,14 @@ function cleanupSocket(ws) {
         if (isP1 || isP2) {
             const droppedPlayer = isP1 ? room.players.p1 : room.players.p2;
             const otherPlayer = isP1 ? room.players.p2 : room.players.p1;
+
+            if (room.phase === 'lobby') {
+                clearInterval(room.timer);
+                safeSend(otherPlayer.ws, { type: 'opponent_left' });
+                rooms.delete(roomId);
+                continue;
+            }
+
             safeSend(otherPlayer.ws, { type: 'opponent_reconnecting' });
 
             clearTimeout(droppedPlayer.disconnectTimer);
@@ -263,7 +472,7 @@ function cleanupSocket(ws) {
 }
 
 wss.on('connection', (ws) => {
-    ws.on('message', (raw) => {
+    ws.on('message', async (raw) => {
         let msg;
         try {
             msg = JSON.parse(raw.toString());
@@ -273,7 +482,7 @@ wss.on('connection', (ws) => {
 
         if (msg.type === 'reconnect_match') {
             const match = rooms.get(String(msg.roomId || ''));
-            if (!match || match.waitingOnly) return;
+            if (!match || match.waitingOnly || match.phase !== 'playing') return;
             const role = ['p1', 'p2'].find((r) => match.players[r].token === msg.token);
             if (!role) return;
 
@@ -295,14 +504,19 @@ wss.on('connection', (ws) => {
         }
 
         if (msg.type === 'quick_match') {
-            const name = (msg.name || '').trim() || 'Oyuncu';
+            const profile = {
+                ws,
+                name: (msg.name || '').trim() || 'Oyuncu',
+                playerId: String(msg.playerId || '').trim(),
+                recoveryCode: String(msg.recoveryCode || '').trim().toUpperCase()
+            };
             if (quickMatchQueue && quickMatchQueue.ws !== ws && quickMatchQueue.ws.readyState === WebSocket.OPEN) {
                 const waiting = quickMatchQueue;
                 quickMatchQueue = null;
                 const roomId = `qm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-                createMatch(roomId, waiting.ws, waiting.name, ws, name);
+                createLobbyMatch(roomId, waiting, profile);
             } else {
-                quickMatchQueue = { ws, name };
+                quickMatchQueue = profile;
                 safeSend(ws, { type: 'searching' });
             }
             return;
@@ -312,12 +526,30 @@ wss.on('connection', (ws) => {
             if (quickMatchQueue && quickMatchQueue.ws === ws) {
                 quickMatchQueue = null;
             }
+            if (ws.matchId) {
+                const room = rooms.get(ws.matchId);
+                if (room) {
+                    if (room.waitingOnly) {
+                        rooms.delete(ws.matchId);
+                    } else if (room.players) {
+                        const other = ws.role === 'p1' ? room.players.p2 : room.players.p1;
+                        clearInterval(room.timer);
+                        safeSend(other.ws, { type: 'opponent_left' });
+                        rooms.delete(ws.matchId);
+                    }
+                }
+            }
             return;
         }
 
         if (msg.type === 'join_room') {
             const code = String(msg.room || '').trim().toUpperCase();
-            const name = (msg.name || '').trim() || 'Oyuncu';
+            const profile = {
+                ws,
+                name: (msg.name || '').trim() || 'Oyuncu',
+                playerId: String(msg.playerId || '').trim(),
+                recoveryCode: String(msg.recoveryCode || '').trim().toUpperCase()
+            };
             if (!code) {
                 safeSend(ws, { type: 'error', message: 'Geçersiz oda kodu.' });
                 return;
@@ -328,14 +560,14 @@ wss.on('connection', (ws) => {
                 rooms.set(code, {
                     id: code,
                     waitingOnly: true,
-                    host: { ws, name }
+                    host: profile
                 });
                 ws.matchId = code;
                 ws.role = 'p1';
                 safeSend(ws, { type: 'waiting_room', room: code, role: 'p1' });
             } else if (existing.waitingOnly && existing.host.ws !== ws && existing.host.ws.readyState === WebSocket.OPEN) {
                 rooms.delete(code);
-                createMatch(code, existing.host.ws, existing.host.name, ws, name);
+                createLobbyMatch(code, existing.host, profile);
             } else {
                 safeSend(ws, { type: 'error', message: 'Bu davet odası şu an dolu veya kullanılamıyor.' });
             }
@@ -350,6 +582,16 @@ wss.on('connection', (ws) => {
         const opponent = match.players[senderRole === 'p1' ? 'p2' : 'p1'];
         if (!sender || !opponent) return;
 
+        if (msg.type === 'player_ready') {
+            if (match.phase !== 'lobby') return;
+            sender.ready = true;
+            sendLobbySnapshot(match);
+            if (match.players.p1.ready && match.players.p2.ready) {
+                beginActiveMatch(match);
+            }
+            return;
+        }
+
         if (msg.type === 'sync_move') {
             safeSend(opponent.ws, {
                 type: 'sync_move',
@@ -362,19 +604,12 @@ wss.on('connection', (ws) => {
         } else if (msg.type === 'activate_power') {
             sender.rage = 0;
             sender.powerArmed = true;
-            safeSend(opponent.ws, {
-                type: 'activate_power',
-                player: senderRole
-            });
+            safeSend(opponent.ws, { type: 'activate_power', player: senderRole });
         } else if (msg.type === 'activate_stealth') {
             if (sender.stealthUsedTotal) return;
             sender.stealthUsedTotal = true;
             sender.invisibleTurns = 2;
-            safeSend(opponent.ws, {
-                type: 'activate_stealth',
-                player: senderRole,
-                invisibleTurns: 2
-            });
+            safeSend(opponent.ws, { type: 'activate_stealth', player: senderRole, invisibleTurns: 2 });
         } else if (msg.type === 'use_heal') {
             if (sender.healUsedTotal || sender.fuel < 50 || sender.hp >= 100) return;
             const gained = Math.min(25, 100 - sender.hp);
@@ -382,21 +617,12 @@ wss.on('connection', (ws) => {
             sender.fuel = Math.max(0, sender.fuel - 50);
             sender.healUsedTotal = true;
             sender.healedThisTurn = true;
-            safeSend(opponent.ws, {
-                type: 'use_heal',
-                player: senderRole,
-                hp: sender.hp,
-                fuel: sender.fuel
-            });
+            safeSend(opponent.ws, { type: 'use_heal', player: senderRole, hp: sender.hp, fuel: sender.fuel });
         } else if (msg.type === 'fire') {
             clearInterval(match.timer);
             const hasBoost = !!(msg.powerBoost || sender.powerArmed);
-            if (msg.ammo === 'ice' && sender.iceCooldown === 0) {
-                sender.iceCooldown = 3;
-            }
-            if (msg.isPlane && sender.planeCooldown === 0) {
-                sender.planeCooldown = 3;
-            }
+            if (msg.ammo === 'ice' && sender.iceCooldown === 0) sender.iceCooldown = 3;
+            if (msg.isPlane && sender.planeCooldown === 0) sender.planeCooldown = 3;
             sender.rage = Math.min(100, sender.rage + 14);
             opponent.rage = Math.min(100, opponent.rage + 12);
             sender.powerArmed = false;
@@ -410,15 +636,10 @@ wss.on('connection', (ws) => {
                 powerBoost: hasBoost
             });
         } else if (msg.type === 'turn_resolved') {
-            if (match.turn === senderRole) {
-                advanceTurn(match);
-            }
+            if (match.turn === senderRole) advanceTurn(match);
         } else if (msg.type === 'crate_collected') {
-            if (msg.kind === 'heal') {
-                sender.hp = Math.min(100, sender.hp + 25);
-            } else {
-                sender.fuel = 100;
-            }
+            if (msg.kind === 'heal') sender.hp = Math.min(100, sender.hp + 25);
+            else sender.fuel = 100;
             safeSend(opponent.ws, {
                 type: 'crate_collected',
                 crateId: msg.crateId,
@@ -427,13 +648,22 @@ wss.on('connection', (ws) => {
             });
         } else if (msg.type === 'rematch_request') {
             sender.rematchReady = true;
-            if (opponent.rematchReady) {
-                resetMatchForRematch(match);
-            } else {
-                safeSend(opponent.ws, { type: 'rematch_request', from: senderRole });
-            }
+            if (opponent.rematchReady) resetMatchForRematch(match);
+            else safeSend(opponent.ws, { type: 'rematch_request', from: senderRole });
         } else if (msg.type === 'match_end') {
             clearInterval(match.timer);
+            match.phase = 'finished';
+            const winnerRole = msg.winnerRole === 'p2' ? 'p2' : 'p1';
+            const winner = match.players[winnerRole];
+            if (winner && !winner.winRecorded && winner.playerId) {
+                winner.winRecorded = true;
+                recordWinToLeaderboard({
+                    playerId: winner.playerId,
+                    nickname: winner.name,
+                    recoveryCode: winner.recoveryCode,
+                    streak: msg.streak || 1
+                }).catch((err) => console.error('Leaderboard save error:', err.message));
+            }
         }
     });
 
@@ -443,4 +673,4 @@ wss.on('connection', (ws) => {
 
 server.listen(PORT, () => {
     console.log(`STICK BLAST server running on http://localhost:${PORT}`);
-}); 
+});
