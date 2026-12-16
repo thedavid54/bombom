@@ -1186,18 +1186,6 @@
             -webkit-text-fill-color: transparent;
         }
 
-        #nick-input {
-            background: #020617;
-            border: 1px solid rgba(255,255,255,0.18);
-            color: #fff;
-            padding: 12px 14px;
-            border-radius: 12px;
-            font-size: 15px;
-            font-weight: 700;
-            text-align: center;
-            outline: none;
-        }
-
         #dancing-stickmen-stage {
             display: none;
             align-items: center;
@@ -1532,14 +1520,13 @@
             <h1>STICK BLAST</h1>
 
             <div class="auth-status-pill" id="menu-auth-pill">
-                <span id="menu-auth-label" style="color:#94a3b8;">Misafir Oturumu</span>
+                <span id="menu-auth-label" style="color:#94a3b8;">Misafir</span>
                 <div style="display:flex; gap:5px;" id="menu-auth-actions">
                     <button type="button" class="icon-btn" style="color:#38bdf8;" onclick="openAuthModal('login')">Giriş</button>
                     <button type="button" class="icon-btn" style="color:#34d399;" onclick="openAuthModal('register')">Kayıt</button>
                 </div>
             </div>
 
-            <input type="text" id="nick-input" placeholder="Takma Adın (Nickname)" maxlength="12">
             <div id="status-msg"></div>
 
             <div id="dancing-stickmen-stage">
@@ -1577,12 +1564,12 @@
                 </div>
                 <div class="lobby-players">
                     <div class="lobby-slot">
-                        <span id="lobby-p1-name">Oyuncu 1</span>
+                        <span id="lobby-p1-name">Misafir</span>
                         <span class="lobby-status-tag" id="lobby-p1-state">Bekleniyor</span>
                     </div>
                     <span style="font-size:11px; color:#94a3b8;">VS</span>
                     <div class="lobby-slot">
-                        <span id="lobby-p2-name">Oyuncu 2</span>
+                        <span id="lobby-p2-name">Misafir</span>
                         <span class="lobby-status-tag" id="lobby-p2-state">Bekleniyor</span>
                     </div>
                 </div>
@@ -1658,7 +1645,7 @@
             </div>
 
             <div id="auth-form-view" style="display:flex; flex-direction:column; gap:8px;">
-                <input type="text" class="auth-input" id="auth-username-input" placeholder="Kullanıcı Adı (3-12 karakter)" maxlength="12" autocomplete="username">
+                <input type="text" class="auth-input" id="auth-username-input" placeholder="Kullanıcı Adı / Nickname (3-12 karakter)" maxlength="12" autocomplete="username">
                 <input type="password" class="auth-input" id="auth-password-input" placeholder="Şifre (en az 4 karakter)" autocomplete="current-password">
                 <button type="button" class="primary-btn" id="auth-submit-btn" onclick="submitAuthForm()">Giriş Yap</button>
             </div>
@@ -1753,8 +1740,8 @@ let currentMember = null;
 let authTabMode = 'login';
 let lbActiveTab = 'online';
 let lobbyPlayerMeta = {
-    p1: { name: 'Oyuncu 1', playerId: '', isMember: false, bio: '' },
-    p2: { name: 'Oyuncu 2', playerId: '', isMember: false, bio: '' }
+    p1: { name: 'Misafir', playerId: '', isMember: false, bio: '' },
+    p2: { name: 'Misafir', playerId: '', isMember: false, bio: '' }
 };
 
 function setDancingStickmenVisible(show, oppLabel = 'RAKİP') {
@@ -1805,11 +1792,6 @@ function setMemberSession(account, token) {
             account.bio = '';
         }
         localStorage.setItem(AUTH_ACCOUNT_KEY, JSON.stringify(account));
-        if (account.username) {
-            localStorage.setItem('stick_nick', account.username);
-            const nickInput = document.getElementById('nick-input');
-            if (nickInput) nickInput.value = account.username;
-        }
         if (typeof account.max_stage === 'number') {
             maxClearedStage = Math.max(maxClearedStage, Math.min(50, Number(account.max_stage || 0)));
             localStorage.setItem(MAX_STAGE_KEY, String(maxClearedStage));
@@ -1876,7 +1858,7 @@ function renderMemberUI() {
     } else {
         if (labelEl) {
             labelEl.style.color = '#94a3b8';
-            labelEl.innerText = 'Misafir Oturumu';
+            labelEl.innerText = 'Misafir';
         }
         if (actionsEl) {
             actionsEl.innerHTML = `
@@ -1943,7 +1925,7 @@ async function openPublicMemberProfile(playerId, fallbackName = 'Üye', fallback
     const seedStreak = Number(fallbackStats?.best_streak ?? 0);
     const seedStage = Number(fallbackStats?.max_stage ?? 0);
 
-    document.getElementById('pub-prof-username').innerText = `👤 ${fallbackName || 'Oyuncu'}`;
+    document.getElementById('pub-prof-username').innerText = `👤 ${fallbackName || 'Misafir'}`;
     document.getElementById('pub-prof-badge').innerText = playerId ? 'ÜYE PROFİLİ' : 'MİSAFİR';
     document.getElementById('pub-prof-bio').innerText = cachedBio ? `"${cachedBio}"` : 'Henüz hakkında yazısı eklenmemiş.';
     document.getElementById('pub-prof-wins').innerText = `${seedWins}`;
@@ -2051,7 +2033,7 @@ async function saveMemberBio() {
     if (gameMode === 'online' && socket && socket.readyState === WebSocket.OPEN) {
         sendNet({
             type: 'update_profile',
-            name: currentMember.username,
+            name: getNickname(),
             playerId: currentMember.player_id,
             bio: cleanBio,
             authToken: getAuthToken()
@@ -2105,7 +2087,7 @@ async function submitAuthForm() {
         if (gameMode === 'online' && socket && socket.readyState === WebSocket.OPEN) {
             sendNet({
                 type: 'update_profile',
-                name: data.account.username,
+                name: getNickname(),
                 playerId: data.account.player_id,
                 bio: data.account.bio || '',
                 authToken: data.token || ''
@@ -2382,14 +2364,14 @@ function switchLbTab(tab) {
 }
 
 function renderClickableNameHtml(name, playerId, statsObj = null) {
-    const safeName = escapeHtml(name || 'Oyuncu');
+    const safeName = escapeHtml(name || 'Misafir');
     const safePid = escapeHtml(playerId || '');
     const statsEncoded = encodeURIComponent(JSON.stringify({
         wins: Number(statsObj?.wins ?? 0),
         best_streak: Number(statsObj?.best_streak ?? 0),
         max_stage: Number(statsObj?.max_stage ?? 0)
     }));
-    const nameEncoded = encodeURIComponent(name || 'Oyuncu');
+    const nameEncoded = encodeURIComponent(name || 'Misafir');
     return `<button type="button" class="member-link-btn" onclick="openPublicMemberProfile('${safePid}', decodeURIComponent('${nameEncoded}'), JSON.parse(decodeURIComponent('${statsEncoded}')))">${safeName}</button>`;
 }
 
@@ -2478,7 +2460,7 @@ function buildChallengeUrl() {
 }
 
 function buildShareCaption() {
-    const name = lastMatchSummary.winnerName || 'Ben';
+    const name = lastMatchSummary.winnerName || 'Misafir';
     const hp = lastMatchSummary.remainingHp;
     const crits = lastMatchSummary.critCount;
     const streak = lastMatchSummary.streak;
@@ -2639,7 +2621,7 @@ function startNewMatchWithFreshWorld() {
     const themes = ['cyber', 'desert', 'glacier'];
     const nextTheme = themes[Math.floor(Math.random() * themes.length)];
     const n1 = p1 ? p1.name : getNickname();
-    const n2 = p2 ? p2.name : (gameMode === 'bot' ? 'BOT-X' : 'Oyuncu 2');
+    const n2 = p2 ? p2.name : (gameMode === 'bot' ? 'BOT-X' : 'Misafir');
     setupMatch(nextTheme, Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, Math.floor(Math.random() * 11) - 5, n1, n2);
 }
 
@@ -2746,12 +2728,10 @@ const challengedStreakParam = urlParams.get('streak');
 window.addEventListener('DOMContentLoaded', () => {
     syncInstallButtonVisibility();
     syncMusicButtonUI();
-    const savedNick = localStorage.getItem('stick_nick');
-    if (savedNick) document.getElementById('nick-input').value = savedNick;
     restoreMemberSession();
 
     if (invitedRoomCode) {
-        document.getElementById('status-msg').innerText = `Davet odası algılandı (${invitedRoomCode}). İsmini yazıp katıl!`;
+        document.getElementById('status-msg').innerText = `Davet odası algılandı (${invitedRoomCode}). Misafir veya üye olarak katılabilirsin.`;
         document.getElementById('main-buttons').innerHTML = `
             <button class="invite-btn" onclick="playSfx('ui_invite'); joinInvitedRoom('${invitedRoomCode}')">⚔️ Davet Odasına Katıl (${invitedRoomCode})</button>
             <button class="lb-open-btn" onclick="playSfx('ui_primary'); openLeaderboard()">🏆 Liderlik Tablosu</button>
@@ -2769,13 +2749,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
 function getNickname() {
     if (currentMember && currentMember.username) {
-        localStorage.setItem('stick_nick', currentMember.username);
-        return currentMember.username;
+        return String(currentMember.username).trim().slice(0, 12) || 'Misafir';
     }
-    const raw = document.getElementById('nick-input').value.trim();
-    const nick = raw || 'Oyuncu_' + Math.floor(100 + Math.random() * 899);
-    localStorage.setItem('stick_nick', nick);
-    return nick;
+    return 'Misafir';
 }
 
 function clearInviteParam() {
@@ -2791,18 +2767,18 @@ function showReadyLobby(p1Name, p2Name, p1Ready, p2Ready, myReady, lobbyTimeLeft
 
     if (playersMeta) {
         lobbyPlayerMeta.p1 = {
-            name: playersMeta.p1?.name || p1Name || 'Oyuncu 1',
+            name: playersMeta.p1?.name || p1Name || 'Misafir',
             playerId: playersMeta.p1?.playerId || '',
             bio: playersMeta.p1?.bio || ''
         };
         lobbyPlayerMeta.p2 = {
-            name: playersMeta.p2?.name || p2Name || 'Oyuncu 2',
+            name: playersMeta.p2?.name || p2Name || 'Misafir',
             playerId: playersMeta.p2?.playerId || '',
             bio: playersMeta.p2?.bio || ''
         };
     } else {
-        lobbyPlayerMeta.p1.name = p1Name || 'Oyuncu 1';
-        lobbyPlayerMeta.p2.name = p2Name || 'Oyuncu 2';
+        lobbyPlayerMeta.p1.name = p1Name || 'Misafir';
+        lobbyPlayerMeta.p2.name = p2Name || 'Misafir';
     }
 
     const oppName = onlineRole === 'p1' ? lobbyPlayerMeta.p2.name : lobbyPlayerMeta.p1.name;
@@ -3999,6 +3975,7 @@ function startSearchTimer() {
     document.getElementById('status-msg').innerText = 'Rakip aranıyor... (0s)';
     searchTimerInterval = setInterval(() => {
         searchElapsedSec++;
+        setDancingStickmenVisible(true, 'RAKİP');
         document.getElementById('status-msg').innerText = `Rakip aranıyor... (${searchElapsedSec}s) • Online arena aktif`;
     }, 1000);
 }
@@ -4029,7 +4006,7 @@ function startOffline(mode) {
     activeStageConfig = null;
     gameMode = mode;
     const myName = getNickname();
-    const oppName = mode === 'bot' ? 'BOT-X' : 'Oyuncu 2';
+    const oppName = mode === 'bot' ? 'BOT-X' : 'Misafir';
     document.getElementById('conn-badge').innerText = mode === 'bot' ? 'BOT VS' : '2 KİŞİ';
     document.getElementById('menu-modal').style.display = 'none';
     const themes = ['cyber', 'desert', 'glacier'];
@@ -4040,6 +4017,7 @@ function startOffline(mode) {
 function startQuickMatch() {
     activeStageConfig = null;
     const myName = getNickname();
+    setDancingStickmenVisible(true, 'RAKİP');
     connectSocket((ws) => {
         ws.send(JSON.stringify({
             type: 'quick_match',
@@ -4056,6 +4034,8 @@ function createInviteLink() {
     const myName = getNickname();
     const code = Math.random().toString(36).substring(2, 7).toUpperCase();
     const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${code}`;
+
+    setDancingStickmenVisible(true, 'ARKADAŞ');
 
     if (navigator.share) {
         navigator.share({ title: 'STICK BLAST Düello', text: `${myName} seni düelloya davet ediyor!`, url: inviteUrl }).catch(() => {});
@@ -4080,6 +4060,7 @@ function createInviteLink() {
 function joinInvitedRoom(code) {
     activeStageConfig = null;
     const myName = getNickname();
+    setDancingStickmenVisible(true, 'ARKADAŞ');
     connectSocket((ws) => {
         ws.send(JSON.stringify({
             type: 'join_room',
@@ -4291,7 +4272,7 @@ function connectSocket(onOpenCallback, isReconnect = false) {
             btn.innerText = '🔄 Rövanş Oyna';
             document.getElementById('share-feedback').innerText = '';
             document.getElementById('gameover-modal').style.display = 'none';
-            setupMatch(msg.theme, msg.seed1, msg.seed2, msg.wind, p1 ? p1.name : 'Oyuncu 1', p2 ? p2.name : 'Oyuncu 2');
+            setupMatch(msg.theme, msg.seed1, msg.seed2, msg.wind, p1 ? p1.name : 'Misafir', p2 ? p2.name : 'Misafir');
         } else if (msg.type === 'opponent_left') {
             sessionStorage.removeItem(RECONNECT_KEY);
             alert('Rakip oyundan ayrıldı!');
