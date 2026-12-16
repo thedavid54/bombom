@@ -1,12 +1,12 @@
 {
-  "name": "bombom-online",
-  "version": "2.0.0",
-  "description": "Bombom Online Artillery Game",
+  "name": "stick-blast",
+  "version": "1.0.0",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.18.0",
+    "@supabase/supabase-js": "^2.45.0"
   }
 }
