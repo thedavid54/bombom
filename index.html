@@ -7,7 +7,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link id="dynamic-manifest" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22STICK%20BLAST%22%2C%22short_name%22%3A%22STICK%20BLAST%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23090d16%22%2C%22theme_color%22%3A%22%23090d16%22%7D">
+    <link id="dynamic-manifest" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22STICK%20BLAST%22%2C%22short_name%22%3A%22STICK%20BLAST%22%2C%22start_url%22%3A%22.%22%2C%22scope%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23090d16%22%2C%22theme_color%22%3A%22%23090d16%22%7D">
     <title>STICK BLAST</title>
     <style>
         :root {
@@ -1066,6 +1066,9 @@ window.addEventListener('appinstalled', () => {
 
 async function triggerInstallPrompt() {
     playSfx('ui_invite');
+    if (!deferredPrompt) {
+        await new Promise((r) => setTimeout(r, 450));
+    }
     if (deferredPrompt) {
         deferredPrompt.prompt();
         const choice = await deferredPrompt.userChoice;
@@ -1074,15 +1077,7 @@ async function triggerInstallPrompt() {
         }
         deferredPrompt = null;
         syncInstallButtonVisibility();
-        return;
     }
-
-    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    alert(
-        isIOS
-            ? 'Safari\'de alttaki Paylaş (↑) simgesine basıp "Ana Ekrana Ekle" seçeneğine tıkla.'
-            : 'Tarayıcının sağ üstündeki (⋮) menüden "Ana ekrana ekle" veya "Uygulamayı yükle"ye bas.'
-    );
 }
 
 function toggleQuickMenu(show) {
