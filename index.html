@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Mini Bombom (DDTank Tarzı Oyun)</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #1a1a2e;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #ui-bar {
+            width: 900px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #16213e;
+            padding: 10px 20px;
+            border-radius: 8px 8px 0 0;
+            box-sizing: border-box;
+            border: 2px solid #0f3460;
+            border-bottom: none;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #4facfe 0%, #00f2fe 100%);
+            border: 2px solid #0f3460;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        #controls {
+            width: 900px;
+            background: #16213e;
+            padding: 15px 20px;
+            border-radius: 0 0 8px 8px;
+            box-sizing: border-box;
+            border: 2px solid #0f3460;
+            border-top: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .bar-container {
+            width: 300px;
+            height: 22px;
+            background: #0f3460;
+            border-radius: 11px;
+            overflow: hidden;
+            position: relative;
+            border: 1px solid #e94560;
+        }
+        #power-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #f9d423 0%, #ff4e50 100%);
+            transition: width 0.05s linear;
+        }
+        .badge {
+            background: #e94560;
+            padding: 5px 12px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .info-text {
+            font-size: 14px;
+            color: #a2a8d3;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-bar">
+        <div><strong>OYUNCU CAN:</strong> <span id="p1-hp" style="color:#4ade80;">100</span></div>
+        <div class="badge" id="turn-indicator">SIRA SENDE</div>
+        <div><strong>RÜZGAR:</strong> <span id="wind-indicator">0</span></div>
+        <div><strong>RAKİP CAN:</strong> <span id="p2-hp" style="color:#f87171;">100</span></div>
+    </div>
+
+    <canvas id="gameCanvas" width="900" height="500"></canvas>
+
+    <div id="controls">
+        <div class="info-text">
+            <strong>Yön Tuşları (← →):</strong> Hareket &nbsp;|&nbsp; 
+            <strong>(↑ ↓):</strong> Açı (<span id="angle-val">45</span>°) &nbsp;|&nbsp; 
+            <strong>BOŞLUK (Basılı Tut):</strong> Ateş Et
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span>GÜÇ:</span>
+            <div class="bar-container">
+                <div id="power-bar"></div>
+            </div>
+        </div>
+    </div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Oyun Değişkenleri
+const WIDTH = canvas.width;
+const HEIGHT = canvas.height;
+const GRAVITY = 0.25;
+let wind = 0;
+let turn = 'player'; // 'player', 'ai', 'animating'
+let gameOver = false;
+
+// Arazi (Yükseklik haritası)
+let terrain = [];
+function generateTerrain() {
+    let baseHeight = 350;
+    for (let x = 0; x < WIDTH; x++) {
+        // Dalgalı tepe oluşturma
+        let height = baseHeight + Math.sin(x * 0.01) * 50 + Math.cos(x * 0.025) * 30;
+        terrain[x] = Math.floor(height);
+    }
+}
+
+// Karakter Sınıfı
+class Character {
+    constructor(x, color, isPlayer) {
+        this.x = x;
+        this.y = 0;
+        this.radius = 16;
+        this.color = color;
+        this.hp = 100;
+        this.angle = isPlayer ? 45 : 135;
+        this.isPlayer = isPlayer;
+        this.fuel = 100; // Hareket enerjisi
+    }
+
+    update() {
+        // Karakteri zemine oturt
+        let groundY = terrain[Math.floor(this.x)] || HEIGHT;
+        this.y = groundY - this.radius;
+    }
+
+    draw() {
+        // Gövde
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = this.color;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#fff';
+        ctx.stroke();
+
+        // Gözler (Yöne göre)
+        ctx.fillStyle = 'white';
+        let eyeOffset = (this.angle <= 90 || this.angle >= 270) ? 5 : -5;
+        ctx.beginPath();
+        ctx.arc(this.x + eyeOffset, this.y - 4, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Nişangah Çizgisi (Sıra ondaysa)
+        if ((this.isPlayer && turn === 'player') || (!this.isPlayer && turn === 'ai')) {
+            let rad = (this.angle * Math.PI) / 180;
+            let aimX = this.x + Math.cos(rad) * 35;
+            let aimY = this.y - Math.sin(rad) * 35;
+            
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y);
+            ctx.lineTo(aimX, aimY);
+            ctx.strokeStyle = 'yellow';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+    }
+}
+
+// Mermi Sınıfı
+class Projectile {
+    constructor(x, y, angle, power) {
+        this.x = x;
+        this.y = y;
+        let rad = (angle * Math.PI) / 180;
+        let speed = power * 0.22;
+        this.vx = Math.cos(rad) * speed;
+        this.vy = -Math.sin(rad) * speed;
+        this.radius = 6;
+    }
+
+    update() {
+        this.vx += wind * 0.005; // Rüzgar etkisi
+        this.vy += GRAVITY;      // Yerçekimi etkisi
+        this.x += this.vx;
+        this.y += this.vy;
+    }
+
+    draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff2e63';
+        ctx.fill();
+        ctx.strokeStyle = 'yellow';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+}
+
+// Patlama Efekti ve Arazi Yok Etme
+let explosions = [];
+function createExplosion(x, y, radius) {
+    explosions.push({ x, y, radius, alpha: 1 });
+
+    // Araziyi oy (Crater oluşturma)
+    for (let i = Math.floor(x - radius); i <= Math.floor(x + radius); i++) {
+        if (i >= 0 && i < WIDTH) {
+            let dx = i - x;
+            let dy = Math.sqrt(radius * radius - dx * dx);
+            // Eğer zemin patlama alanının üstündeyse aşağı doğru çökert
+            if (terrain[i] < y + dy) {
+                terrain[i] = Math.max(terrain[i], Math.floor(y + dy));
+            }
+        }
+    }
+
+    // Hasar Hesaplama
+    [player, enemy].forEach(char => {
+        let dist = Math.hypot(char.x - x, char.y - y);
+        if (dist < radius + char.radius) {
+            let damage = Math.floor((1 - dist / (radius + char.radius)) * 45);
+            if (damage > 0) {
+                char.hp = Math.max(0, char.hp - damage);
+                updateUI();
+            }
+        }
+    });
+}
+
+// Nesneleri Başlat
+generateTerrain();
+const player = new Character(150, '#3b82f6', true);
+const enemy = new Character(750, '#ef4444', false);
+let projectile = null;
+
+// Güç Doldurma ve Kontroller
+let charging = false;
+let power = 0;
+let keys = {};
+
+window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'Space' && turn === 'player' && !charging && !gameOver) {
+        charging = true;
+        power = 0;
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    if (e.code === 'Space' && charging) {
+        charging = false;
+        fireProjectile(player, power);
+        document.getElementById('power-bar').style.width = '0%';
+    }
+});
+
+function fireProjectile(shooter, shotPower) {
+    turn = 'animating';
+    projectile = new Projectile(shooter.x, shooter.y - 10, shooter.angle, shotPower);
+}
+
+// Rüzgarı Değiştir
+function randomizeWind() {
+    wind = Math.floor(Math.random() * 11) - 5; // -5 ile +5 arası
+    let windText = wind === 0 ? "0 (Yok)" : (wind > 0 ? `→ ${wind}` : `← ${Math.abs(wind)}`);
+    document.getElementById('wind-indicator').innerText = windText;
+}
+
+// Yapay Zeka (AI) Atışı
+function aiTurn() {
+    if (gameOver) return;
+    setTimeout(() => {
+        // Basit hedefleme hesaplaması + biraz rastgelelik
+        let dx = player.x - enemy.x;
+        enemy.angle = 135 + (Math.random() * 14 - 7); 
+        let estimatedPower = Math.min(100, Math.max(30, Math.abs(dx) * 0.13 + (Math.random() * 15 - 7) - (wind * 2)));
+        fireProjectile(enemy, estimatedPower);
+    }, 1000);
+}
+
+function updateUI() {
+    document.getElementById('p1-hp').innerText = player.hp;
+    document.getElementById('p2-hp').innerText = enemy.hp;
+    document.getElementById('angle-val').innerText = player.angle;
+
+    if (player.hp <= 0 || enemy.hp <= 0) {
+        gameOver = true;
+        let winner = player.hp > 0 ? "TEBRİKLER, KAZANDIN!" : "KAYBETTİN!";
+        document.getElementById('turn-indicator').innerText = winner;
+        document.getElementById('turn-indicator').style.background = player.hp > 0 ? "#22c55e" : "#ef4444";
+    }
+}
+
+// Ana Oyun Döngüsü
+function gameLoop() {
+    ctx.clearRect(0, 0, WIDTH, HEIGHT);
+
+    // 1. Oyuncu Kontrolleri
+    if (turn === 'player' && !gameOver) {
+        if (keys['ArrowLeft'] && player.x > 20 && player.fuel > 0) {
+            player.x -= 1.5;
+            player.fuel -= 0.5;
+        }
+        if (keys['ArrowRight'] && player.x < WIDTH - 20 && player.fuel > 0) {
+            player.x += 1.5;
+            player.fuel -= 0.5;
+        }
+        if (keys['ArrowUp'] && player.angle < 170) {
+            player.angle += 1;
+            updateUI();
+        }
+        if (keys['ArrowDown'] && player.angle > 10) {
+            player.angle -= 1;
+            updateUI();
+        }
+        if (charging) {
+            power = Math.min(100, power + 1.5);
+            document.getElementById('power-bar').style.width = power + '%';
+        }
+    }
+
+    // 2. Arazi Çizimi
+    ctx.fillStyle = '#2e7d32'; // Çimen rengi
+    ctx.beginPath();
+    ctx.moveTo(0, HEIGHT);
+    for (let x = 0; x < WIDTH; x++) {
+        ctx.lineTo(x, terrain[x]);
+    }
+    ctx.lineTo(WIDTH, HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. Karakterleri Güncelle ve Çiz
+    player.update();
+    enemy.update();
+    player.draw();
+    enemy.draw();
+
+    // 4. Mermi Hareketi ve Çarpışma
+    if (projectile) {
+        projectile.update();
+        projectile.draw();
+
+        // Ekran dışına çıkma kontrolü
+        if (projectile.x < 0 || projectile.x > WIDTH || projectile.y > HEIGHT) {
+            projectile = null;
+            switchTurn();
+        } 
+        // Zemine veya rakibe çarpma kontrolü
+        else if (projectile.y >= terrain[Math.floor(projectile.x)] || 
+                 Math.hypot(projectile.x - enemy.x, projectile.y - enemy.y) < enemy.radius ||
+                 Math.hypot(projectile.x - player.x, projectile.y - player.y) < player.radius) {
+            
+            createExplosion(projectile.x, projectile.y, 45);
+            projectile = null;
+            switchTurn();
+        }
+    }
+
+    // 5. Patlama Efektleri
+    for (let i = explosions.length - 1; i >= 0; i--) {
+        let exp = explosions[i];
+        ctx.beginPath();
+        ctx.arc(exp.x, exp.y, exp.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 165, 0, ${exp.alpha})`;
+        ctx.fill();
+        exp.alpha -= 0.05;
+        if (exp.alpha <= 0) explosions.splice(i, 1);
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+let lastTurn = 'player';
+function switchTurn() {
+    if (gameOver) return;
+    randomizeWind();
+    if (lastTurn === 'player') {
+        lastTurn = 'ai';
+        turn = 'ai';
+        document.getElementById('turn-indicator').innerText = "RAKİP DÜŞÜNÜYOR...";
+        aiTurn();
+    } else {
+        lastTurn = 'player';
+        turn = 'player';
+        player.fuel = 100; // Hareket enerjisini yenile
+        document.getElementById('turn-indicator').innerText = "SIRA SENDE";
+    }
+}
+
+randomizeWind();
+gameLoop();
+</script>
+</body>
+</html>
