@@ -2,227 +2,37 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { URL } = require('url');
 const WebSocket = require('ws');
 
 const PORT = process.env.PORT || 3000;
-const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-const THEMES = ['cyber', 'desert', 'glacier'];
 const LOBBY_TIMEOUT_SEC = 45;
+const THEMES = ['cyber', 'desert', 'glacier'];
 
-const fallbackLeaderboard = new Map();
-
-function hasSupabaseConfig() {
-    return Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY);
-}
-
-async function sbRequest(endpoint, options = {}) {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${endpoint}`, {
-        ...options,
-        headers: {
-            apikey: SUPABASE_SERVICE_ROLE_KEY,
-            Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-            'Content-Type': 'application/json',
-            ...(options.headers || {})
-        }
-    });
-    if (!res.ok) {
-        const txt = await res.text().catch(() => '');
-        throw new Error(`Supabase error ${res.status}: ${txt}`);
-    }
-    const text = await res.text();
-    return text ? JSON.parse(text) : null;
-}
-
-function generateRecoveryCode() {
-    const digits = Math.floor(1000 + Math.random() * 9000);
-    const chars = crypto.randomBytes(2).toString('hex').toUpperCase();
-    return `SB-${digits}-${chars}`;
-}
+// Bellekte tutulan liderlik ve hesap kayıtları (DB bağlantısı yoksa yedek olarak çalışır)
+const leaderboardStore = {
+    vs: new Map(),
+    campaign: new Map(),
+    byRecoveryCode: new Map()
+};
 
 function generateInviteCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let code = '';
-    for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
-    return code;
-}
-
-async function getAllLeaderboardRows(mode = 'vs') {
-    const isCampaign = mode === 'campaign';
-    if (hasSupabaseConfig()) {
-        const orderQuery = isCampaign
-            ? 'max_stage.desc,wins.desc,updated_at.asc'
-            : 'wins.desc,best_streak.desc,updated_at.asc';
-        const data = await sbRequest(`leaderboard?select=player_id,nickname,wins,best_streak,max_stage,recovery_code,updated_at&order=${orderQuery}&limit=50`);
-        const rows = Array.isArray(data) ? data : [];
-        return isCampaign ? rows.filter((r) => Number(r.max_stage || 0) > 0) : rows.filter((r) => Number(r.wins || 0) > 0);
-    }
-
-    const arr = Array.from(fallbackLeaderboard.values());
-    if (isCampaign) {
-        return arr
-            .filter((r) => Number(r.max_stage || 0) > 0)
-            .sort((a, b) => {
-                if ((b.max_stage || 0) !== (a.max_stage || 0)) return (b.max_stage || 0) - (a.max_stage || 0);
-                if (b.wins !== a.wins) return b.wins - a.wins;
-                return new Date(a.updated_at) - new Date(b.updated_at);
-            });
-    }
-    return arr
-        .filter((r) => Number(r.wins || 0) > 0)
-        .sort((a, b) => {
-            if (b.wins !== a.wins) return b.wins - a.wins;
-            if (b.best_streak !== a.best_streak) return b.best_streak - a.best_streak;
-            return new Date(a.updated_at) - new Date(b.updated_at);
-        });
-}
-
-async function recordWinToLeaderboard({ playerId, nickname, recoveryCode, reportedStreak }) {
-    const cleanId = String(playerId || '').trim();
-    if (!cleanId) return null;
-    const cleanNick = String(nickname || 'Oyuncu').trim().slice(0, 14) || 'Oyuncu';
-    const cleanCode = String(recoveryCode || '').trim().toUpperCase() || generateRecoveryCode();
-    const safeReportedStreak = Math.max(1, Math.min(999, Number(reportedStreak) || 1));
-    const nowIso = new Date().toISOString();
-
-    let savedRecord = null;
-
-    if (hasSupabaseConfig()) {
-        const existingRows = await sbRequest(`leaderboard?player_id=eq.${encodeURIComponent(cleanId)}&select=*`);
-        const existing = Array.isArray(existingRows) && existingRows[0] ? existingRows[0] : null;
-
-        if (existing) {
-            const nextWins = Number(existing.wins || 0) + 1;
-            const nextBestStreak = Math.max(Number(existing.best_streak || 0), safeReportedStreak);
-            await sbRequest(`leaderboard?player_id=eq.${encodeURIComponent(cleanId)}`, {
-                method: 'PATCH',
-                headers: { Prefer: 'return=minimal' },
-                body: JSON.stringify({
-                    nickname: cleanNick,
-                    wins: nextWins,
-                    best_streak: nextBestStreak,
-                    updated_at: nowIso
-                })
-            });
-            savedRecord = { ...existing, nickname: cleanNick, wins: nextWins, best_streak: nextBestStreak };
-        } else {
-            const payload = {
-                player_id: cleanId,
-                nickname: cleanNick,
-                wins: 1,
-                best_streak: safeReportedStreak,
-                max_stage: 0,
-                recovery_code: cleanCode,
-                updated_at: nowIso
-            };
-            await sbRequest('leaderboard', {
-                method: 'POST',
-                headers: { Prefer: 'return=minimal' },
-                body: JSON.stringify(payload)
-            });
-            savedRecord = payload;
-        }
-    } else {
-        const prev = fallbackLeaderboard.get(cleanId);
-        savedRecord = {
-            player_id: cleanId,
-            nickname: cleanNick,
-            wins: (prev ? prev.wins : 0) + 1,
-            best_streak: Math.max(prev ? prev.best_streak : 0, safeReportedStreak),
-            max_stage: prev ? (prev.max_stage || 0) : 0,
-            recovery_code: prev ? prev.recovery_code : cleanCode,
-            updated_at: nowIso
-        };
-        fallbackLeaderboard.set(cleanId, savedRecord);
-    }
-
-    const allRows = await getAllLeaderboardRows('vs');
-    const idx = allRows.findIndex((r) => r.player_id === cleanId);
-    return {
-        ...savedRecord,
-        rank: idx >= 0 ? idx + 1 : 1
-    };
-}
-
-async function recordCampaignStage({ playerId, nickname, recoveryCode, clearedStage }) {
-    const cleanId = String(playerId || '').trim();
-    const safeStage = Math.max(1, Math.min(50, Math.floor(Number(clearedStage) || 0)));
-    if (!cleanId || !safeStage) return null;
-
-    const cleanNick = String(nickname || 'Oyuncu').trim().slice(0, 14) || 'Oyuncu';
-    const cleanCode = String(recoveryCode || '').trim().toUpperCase() || generateRecoveryCode();
-    const nowIso = new Date().toISOString();
-
-    if (hasSupabaseConfig()) {
-        const existingRows = await sbRequest(`leaderboard?player_id=eq.${encodeURIComponent(cleanId)}&select=*`);
-        const existing = Array.isArray(existingRows) && existingRows[0] ? existingRows[0] : null;
-
-        if (existing) {
-            const nextStage = Math.max(Number(existing.max_stage || 0), safeStage);
-            await sbRequest(`leaderboard?player_id=eq.${encodeURIComponent(cleanId)}`, {
-                method: 'PATCH',
-                headers: { Prefer: 'return=minimal' },
-                body: JSON.stringify({
-                    nickname: cleanNick,
-                    max_stage: nextStage,
-                    updated_at: nowIso
-                })
-            });
-            return { ...existing, nickname: cleanNick, max_stage: nextStage };
-        } else {
-            const payload = {
-                player_id: cleanId,
-                nickname: cleanNick,
-                wins: 0,
-                best_streak: 0,
-                max_stage: safeStage,
-                recovery_code: cleanCode,
-                updated_at: nowIso
-            };
-            await sbRequest('leaderboard', {
-                method: 'POST',
-                headers: { Prefer: 'return=minimal' },
-                body: JSON.stringify(payload)
-            });
-            return payload;
-        }
-    } else {
-        const prev = fallbackLeaderboard.get(cleanId);
-        const record = {
-            player_id: cleanId,
-            nickname: cleanNick,
-            wins: prev ? prev.wins : 0,
-            best_streak: prev ? prev.best_streak : 0,
-            max_stage: Math.max(prev ? (prev.max_stage || 0) : 0, safeStage),
-            recovery_code: prev ? prev.recovery_code : cleanCode,
-            updated_at: nowIso
-        };
-        fallbackLeaderboard.set(cleanId, record);
-        return record;
-    }
-}
-
-async function findAccountByRecoveryCode(code) {
-    const cleanCode = String(code || '').trim().toUpperCase();
-    if (!cleanCode) return null;
-
-    if (hasSupabaseConfig()) {
-        const rows = await sbRequest(`leaderboard?recovery_code=eq.${encodeURIComponent(cleanCode)}&select=player_id,nickname,wins,best_streak,max_stage,recovery_code&limit=1`);
-        return Array.isArray(rows) && rows[0] ? rows[0] : null;
-    }
-    return Array.from(fallbackLeaderboard.values()).find((r) => r.recovery_code === cleanCode) || null;
+    return crypto.randomBytes(3).toString('hex').toUpperCase();
 }
 
 function readJsonBody(req) {
     return new Promise((resolve, reject) => {
-        let body = '';
+        let raw = '';
         req.on('data', (chunk) => {
-            body += chunk.toString();
-            if (body.length > 16384) reject(new Error('Body too large'));
+            raw += chunk;
+            if (raw.length > 1e6) {
+                reject(new Error('Body too large'));
+                req.destroy();
+            }
         });
         req.on('end', () => {
             try {
-                resolve(body ? JSON.parse(body) : {});
+                resolve(raw ? JSON.parse(raw) : {});
             } catch (err) {
                 reject(err);
             }
@@ -231,2338 +41,779 @@ function readJsonBody(req) {
     });
 }
 
+async function getAllLeaderboardRows(mode = 'vs') {
+    const map = mode === 'campaign' ? leaderboardStore.campaign : leaderboardStore.vs;
+    const rows = Array.from(map.values());
+    if (mode === 'campaign') {
+        rows.sort((a, b) => (b.max_stage || 0) - (a.max_stage || 0) || (b.wins || 0) - (a.wins || 0));
+    } else {
+        rows.sort((a, b) => (b.wins || 0) - (a.wins || 0) || (b.best_streak || 0) - (a.best_streak || 0));
+    }
+    return rows;
+}
+
+async function recordWinToLeaderboard({ playerId, nickname, recoveryCode, reportedStreak = 1 }) {
+    if (!playerId) return null;
+    const cleanId = String(playerId);
+    const existing = leaderboardStore.vs.get(cleanId) || {
+        player_id: cleanId,
+        nickname: nickname || 'Oyuncu',
+        recovery_code: recoveryCode || '',
+        wins: 0,
+        best_streak: 0,
+        max_stage: 0
+    };
+    existing.nickname = nickname || existing.nickname;
+    if (recoveryCode) {
+        existing.recovery_code = recoveryCode;
+        leaderboardStore.byRecoveryCode.set(String(recoveryCode).toUpperCase(), existing);
+    }
+    existing.wins += 1;
+    existing.best_streak = Math.max(existing.best_streak || 0, Number(reportedStreak) || 1);
+    leaderboardStore.vs.set(cleanId, existing);
+
+    const rows = await getAllLeaderboardRows('vs');
+    const rank = rows.findIndex((r) => r.player_id === cleanId) + 1;
+    return {
+        rank: Math.max(1, rank),
+        wins: existing.wins,
+        best_streak: existing.best_streak
+    };
+}
+
+async function recordCampaignStage({ playerId, nickname, recoveryCode, clearedStage }) {
+    const cleanId = String(playerId || crypto.randomUUID());
+    const stageNum = Math.max(0, Math.min(50, Number(clearedStage) || 0));
+    const existing = leaderboardStore.campaign.get(cleanId) || {
+        player_id: cleanId,
+        nickname: nickname || 'Oyuncu',
+        recovery_code: recoveryCode || crypto.randomBytes(3).toString('hex').toUpperCase(),
+        wins: 0,
+        best_streak: 0,
+        max_stage: 0
+    };
+    existing.nickname = nickname || existing.nickname;
+    existing.max_stage = Math.max(existing.max_stage || 0, stageNum);
+    existing.wins = existing.max_stage;
+    if (recoveryCode) existing.recovery_code = String(recoveryCode).toUpperCase();
+    leaderboardStore.campaign.set(cleanId, existing);
+    if (existing.recovery_code) {
+        leaderboardStore.byRecoveryCode.set(existing.recovery_code, existing);
+    }
+    return existing;
+}
+
+async function findAccountByRecoveryCode(code) {
+    if (!code) return null;
+    return leaderboardStore.byRecoveryCode.get(String(code).trim().toUpperCase()) || null;
+}
+
 const HTML_CONTENT = `<!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#090d16">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="manifest" href="./manifest.webmanifest">
-    <title>STICK BLAST</title>
-    <style>
-        :root {
-            --bg-dark: #090d16;
-            --panel-bg: #0f172a;
-            --glass: rgba(15, 23, 42, 0.78);
-            --panel-border: rgba(255, 255, 255, 0.14);
-            --accent-blue: #38bdf8;
-            --accent-red: #fb7185;
-            --accent-gold: #fbbf24;
-            --accent-green: #34d399;
-            --accent-purple: #c084fc;
-        }
-
-        * {
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-user-select: none;
-            touch-action: manipulation;
-        }
-
-        body, html {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            background-color: var(--bg-dark);
-            color: #f8fafc;
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            overflow: hidden;
-        }
-
-        #app {
-            display: flex;
-            flex-direction: column;
-            width: 100%;
-            height: 100%;
-        }
-
-        #pwa-install-btn {
-            position: fixed;
-            top: 8px;
-            right: 10px;
-            z-index: 120;
-            display: none;
-            align-items: center;
-            gap: 5px;
-            background: linear-gradient(135deg, #38bdf8, #0284c7);
-            color: #ffffff;
-            border: 1px solid rgba(255, 255, 255, 0.32);
-            border-radius: 10px;
-            padding: 6px 11px;
-            font-size: 11px;
-            font-weight: 900;
-            box-shadow: 0 6px 18px rgba(2, 132, 199, 0.5);
-            cursor: pointer;
-        }
-
-        #top-hud {
-            flex-shrink: 0;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 6px;
-            padding: 7px 9px;
-            background: var(--panel-bg);
-            border-bottom: 1px solid var(--panel-border);
-            z-index: 20;
-        }
-
-        .player-box {
-            width: 38%;
-            max-width: 235px;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .player-meta {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 11.5px;
-            font-weight: 900;
-        }
-
-        .p-name {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            max-width: 68%;
-        }
-
-        .hp-badge {
-            font-size: 11.5px;
-            font-weight: 900;
-            padding: 1px 6px;
-            border-radius: 6px;
-            background: rgba(255, 255, 255, 0.08);
-            color: #22c55e;
-            transition: color 0.25s ease, background 0.25s ease;
-        }
-
-        .hp-track {
-            width: 100%;
-            height: 11px;
-            background: rgba(2, 6, 23, 0.85);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            border-radius: 99px;
-            overflow: hidden;
-            box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.65);
-        }
-
-        .hp-fill {
-            height: 100%;
-            border-radius: 99px;
-            background: linear-gradient(90deg, #16a34a, #22c55e);
-            box-shadow: 0 0 10px rgba(34, 197, 94, 0.55);
-            transition: width 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
-            width: 100%;
-        }
-
-        .top-center-actions {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 2px;
-        }
-
-        #conn-badge {
-            font-size: 8.5px;
-            font-weight: 800;
-            letter-spacing: 0.4px;
-            color: #94a3b8;
-            white-space: nowrap;
-        }
-
-        .sys-btns {
-            display: flex;
-            gap: 4px;
-        }
-
-        .icon-btn {
-            background: rgba(255,255,255,0.08);
-            border: 1px solid var(--panel-border);
-            color: #e2e8f0;
-            border-radius: 8px;
-            padding: 3px 7px;
-            font-size: 11.5px;
-            cursor: pointer;
-            transition: opacity 0.2s ease, border-color 0.2s ease, background 0.2s ease;
-        }
-
-        .icon-btn.music-off {
-            opacity: 0.48;
-            border-color: rgba(251, 113, 133, 0.35);
-            background: rgba(251, 113, 133, 0.1);
-        }
-
-        #arena-wrapper {
-            flex: 1;
-            position: relative;
-            width: 100%;
-            min-height: 0;
-            background: #090d16;
-        }
-
-        canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
-
-        #env-pill {
-            position: absolute;
-            top: 8px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: var(--glass);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255,255,255,0.18);
-            border-radius: 15px;
-            padding: 5px 14px 6px 14px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 2px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-            pointer-events: none;
-            z-index: 15;
-            min-width: 195px;
-        }
-
-        #stage-banner-tag {
-            font-size: 9px;
-            font-weight: 900;
-            letter-spacing: 0.5px;
-            color: #c084fc;
-            display: none;
-            white-space: nowrap;
-        }
-
-        #turn-text {
-            font-size: 11px;
-            font-weight: 900;
-            letter-spacing: 0.7px;
-            color: var(--accent-blue);
-            text-transform: uppercase;
-            white-space: nowrap;
-        }
-
-        #prev-wind-ghost {
-            font-size: 9.5px;
-            font-weight: 800;
-            color: rgba(226, 232, 240, 0.48);
-            letter-spacing: 0.3px;
-            white-space: nowrap;
-            display: none;
-        }
-
-        .env-bottom-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        #wind-display {
-            font-size: 13.5px;
-            font-weight: 900;
-            letter-spacing: 0.3px;
-            color: #f8fafc;
-            white-space: nowrap;
-        }
-
-        .env-divider {
-            width: 1px;
-            height: 15px;
-            background: rgba(255,255,255,0.18);
-        }
-
-        #timer-display {
-            font-size: 12.5px;
-            font-weight: 900;
-            color: var(--accent-gold);
-            white-space: nowrap;
-        }
-
-        #timer-display.urgent {
-            color: #fb7185;
-            animation: urgentPulse 0.45s infinite alternate;
-        }
-
-        @keyframes urgentPulse {
-            0% { transform: scale(1); }
-            100% { transform: scale(1.14); }
-        }
-
-        #control-deck {
-            flex-shrink: 0;
-            background: var(--panel-bg);
-            border-top: 1px solid var(--panel-border);
-            padding: 7px 8px 10px 8px;
-            display: flex;
-            flex-direction: column;
-            gap: 7px;
-        }
-
-        .speed-ruler-box {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-
-        .ruler-numbers {
-            display: flex;
-            justify-content: space-between;
-            padding: 0 2px;
-            font-size: 8.5px;
-            font-weight: 800;
-            color: rgba(226, 232, 240, 0.72);
-            line-height: 1;
-        }
-
-        .ruler-numbers span:nth-child(even) {
-            font-size: 9.5px;
-            color: rgba(255, 255, 255, 0.9);
-        }
-
-        .power-wrapper {
-            position: relative;
-            width: 100%;
-            height: 22px;
-            background: #020617;
-            border: 1px solid rgba(255,255,255,0.2);
-            border-radius: 9px;
-            overflow: hidden;
-        }
-
-        #ghost-power-fill {
-            position: absolute;
-            top: 0;
-            bottom: 0;
-            left: 0;
-            width: 0%;
-            background: rgba(56, 189, 248, 0.22);
-            border-right: 2px dashed rgba(125, 211, 252, 0.78);
-            display: none;
-            z-index: 2;
-            pointer-events: none;
-        }
-
-        #power-fill {
-            position: relative;
-            height: 100%;
-            width: 0%;
-            background: linear-gradient(90deg, #38bdf8, #fbbf24, #fb7185);
-            border-radius: 8px;
-            z-index: 3;
-        }
-
-        .ruler-ticks {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            pointer-events: none;
-            z-index: 4;
-        }
-
-        .ruler-tick {
-            width: 1px;
-            height: 36%;
-            background: rgba(255, 255, 255, 0.14);
-        }
-
-        .ruler-tick.mid {
-            height: 62%;
-            background: rgba(255, 255, 255, 0.26);
-        }
-
-        .ruler-tick.major {
-            width: 1.5px;
-            height: 100%;
-            background: rgba(255, 255, 255, 0.38);
-        }
-
-        #prev-power-badge {
-            position: absolute;
-            top: 2px;
-            transform: translateX(-50%);
-            font-size: 8px;
-            font-weight: 900;
-            color: rgba(224, 242, 254, 0.85);
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
-            display: none;
-            z-index: 5;
-            pointer-events: none;
-        }
-
-        .groups-grid {
-            display: grid;
-            grid-template-columns: 0.88fr 1.12fr;
-            gap: 6px;
-        }
-
-        .group-card {
-            background: rgba(2, 6, 23, 0.58);
-            border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 10px;
-            padding: 5px 6px;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .group-title {
-            font-size: 8.5px;
-            font-weight: 800;
-            letter-spacing: 0.5px;
-            color: #94a3b8;
-            text-transform: uppercase;
-            padding-left: 2px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .chip-row-2 {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 4px;
-        }
-
-        .chip-row-3 {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 4px;
-        }
-
-        .chip {
-            background: rgba(30, 41, 59, 0.92);
-            border: 1px solid var(--panel-border);
-            color: #e2e8f0;
-            padding: 5px 3px;
-            border-radius: 7px;
-            font-size: 9px;
-            font-weight: 700;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            text-align: center;
-            cursor: pointer;
-        }
-
-        .chip.ammo-digger-active {
-            background: rgba(192, 132, 252, 0.25);
-            border-color: var(--accent-purple);
-            color: #f3e8ff;
-        }
-
-        .chip.ammo-ice-active {
-            background: rgba(56, 189, 248, 0.25);
-            border-color: var(--accent-blue);
-            color: #e0f2fe;
-        }
-
-        .chip.active {
-            background: rgba(52, 211, 153, 0.24);
-            border-color: var(--accent-green);
-            color: #ffffff;
-        }
-
-        .chip.heal-chip {
-            background: rgba(16, 185, 129, 0.18);
-            border-color: rgba(52, 211, 153, 0.45);
-            color: #6ee7b7;
-        }
-
-        .chip:disabled {
-            opacity: 0.32;
-            pointer-events: none;
-        }
-
-        .bottom-controls {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 5px;
-            width: 100%;
-        }
-
-        .dpad {
-            display: grid;
-            grid-template-columns: repeat(3, 42px);
-            grid-template-rows: repeat(2, 38px);
-            gap: 4px;
-            flex-shrink: 0;
-        }
-
-        .pad-btn {
-            background: #1e293b;
-            border: 1px solid rgba(255,255,255,0.14);
-            color: #f8fafc;
-            border-radius: 10px;
-            font-size: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-        }
-
-        .pad-btn:active {
-            background: rgba(56, 189, 248, 0.35);
-            border-color: var(--accent-blue);
-            transform: scale(0.94);
-        }
-
-        #btn-up { grid-column: 2; grid-row: 1; }
-        #btn-left { grid-column: 1; grid-row: 2; }
-        #btn-down { grid-column: 2; grid-row: 2; }
-        #btn-right { grid-column: 3; grid-row: 2; }
-
-        .angle-dial-box {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 2px;
-            flex-shrink: 0;
-        }
-
-        #angle-canvas {
-            width: 64px;
-            height: 64px;
-            border-radius: 50%;
-            background: radial-gradient(circle, #0f172a 60%, #020617 100%);
-            border: 1.5px solid rgba(255,255,255,0.18);
-            box-shadow: inset 0 0 10px rgba(0,0,0,0.6);
-        }
-
-        .dial-sub {
-            font-size: 9px;
-            font-weight: 800;
-            color: #cbd5e1;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
-
-        .fuel-bar-track {
-            width: 66px;
-            height: 6px;
-            background: rgba(255, 255, 255, 0.12);
-            border-radius: 99px;
-            overflow: hidden;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-
-        #fuel-bar-fill {
-            height: 100%;
-            width: 100%;
-            background: #34d399;
-            border-radius: 99px;
-            transition: width 0.12s linear, background-color 0.2s ease;
-        }
-
-        .fire-cluster {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-shrink: 0;
-        }
-
-        .power-side-btn {
-            background: rgba(251, 191, 36, 0.12);
-            border: 1.5px solid rgba(251, 191, 36, 0.4);
-            color: #fde68a;
-            border-radius: 12px;
-            padding: 8px 7px;
-            font-size: 9.5px;
-            font-weight: 900;
-            line-height: 1.15;
-            text-align: center;
-            cursor: pointer;
-            transition: transform 0.15s ease, background 0.2s ease;
-        }
-
-        .power-side-btn.ready {
-            background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
-            border: 2px solid #ffffff;
-            color: #ffffff;
-            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
-            animation: powerBeacon 0.55s infinite alternate;
-        }
-
-        .power-side-btn.armed {
-            background: linear-gradient(135deg, #fde047 0%, #f97316 100%);
-            border: 2px solid #ffffff;
-            color: #090d16;
-            box-shadow: 0 0 22px #fbbf24, 0 0 38px rgba(244, 63, 94, 0.9);
-            animation: powerArmedFlash 0.35s infinite alternate;
-        }
-
-        .power-side-btn:disabled {
-            opacity: 0.3;
-            pointer-events: none;
-            animation: none;
-        }
-
-        @keyframes powerBeacon {
-            0% { transform: scale(0.97); filter: brightness(0.92); box-shadow: 0 0 8px rgba(251, 191, 36, 0.65); }
-            100% { transform: scale(1.1); filter: brightness(1.32); box-shadow: 0 0 20px #fbbf24, 0 0 34px rgba(244, 63, 94, 0.95); }
-        }
-
-        @keyframes powerArmedFlash {
-            0% { transform: scale(1.02); filter: brightness(1); }
-            100% { transform: scale(1.12); filter: brightness(1.35); }
-        }
-
-        .fire-wrap {
-            position: relative;
-            width: 82px;
-            height: 82px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-
-        #rage-ring {
-            position: absolute;
-            inset: 0;
-            border-radius: 50%;
-            background: conic-gradient(
-                #fb923c 0deg,
-                #f43f5e var(--rage-deg, 0deg),
-                rgba(255, 255, 255, 0.1) var(--rage-deg, 0deg) 360deg
-            );
-            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5.5px));
-            mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5.5px));
-            pointer-events: none;
-        }
-
-        #fire-btn {
-            position: relative;
-            z-index: 2;
-            width: 68px;
-            height: 68px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #f43f5e 0%, #be123c 100%);
-            border: 2px solid rgba(255, 255, 255, 0.32);
-            color: white;
-            font-weight: 900;
-            font-size: 12px;
-            letter-spacing: 0.8px;
-            box-shadow: 0 5px 16px rgba(244, 63, 94, 0.45);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            line-height: 1.1;
-            cursor: pointer;
-        }
-
-        #fire-btn:active {
-            transform: scale(0.93);
-        }
-
-        #rage-sub-label {
-            font-size: 7.5px;
-            font-weight: 800;
-            color: #fde68a;
-            margin-top: 2px;
-        }
-
-        .quick-modal {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(9, 13, 22, 0.55);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            z-index: 95;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-
-        .quick-card {
-            position: relative;
-            background: rgba(15, 23, 42, 0.88);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            border-radius: 20px;
-            padding: 22px 20px 20px 20px;
-            width: 100%;
-            max-width: 320px;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            text-align: center;
-            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
-        }
-
-        .close-x-btn {
-            position: absolute;
-            top: 10px;
-            right: 12px;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            color: #f8fafc;
-            width: 30px;
-            height: 30px;
-            border-radius: 9px;
-            font-size: 14px;
-            font-weight: 900;
-            cursor: pointer;
-        }
-
-        .overlay-modal {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(6, 10, 19, 0.9);
-            backdrop-filter: blur(12px);
-            z-index: 100;
-            align-items: center;
-            justify-content: center;
-            padding: 18px;
-            overflow-y: auto;
-        }
-
-        .stage-modal {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(6, 10, 19, 0.86);
-            backdrop-filter: blur(12px);
-            z-index: 112;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-        }
-
-        .stage-card {
-            position: relative;
-            background: #0f172a;
-            border: 1px solid rgba(192, 132, 252, 0.42);
-            border-radius: 22px;
-            padding: 20px 16px;
-            width: 100%;
-            max-width: 400px;
-            max-height: 86vh;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
-        }
-
-        .stage-grid {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 6px;
-            overflow-y: auto;
-            max-height: 320px;
-            padding-right: 2px;
-        }
-
-        .stage-tile {
-            background: rgba(2, 6, 23, 0.8);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            color: #e2e8f0;
-            border-radius: 10px;
-            padding: 8px 4px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 2px;
-            font-size: 11px;
-            font-weight: 900;
-            cursor: pointer;
-        }
-
-        .stage-tile.cleared {
-            border-color: rgba(52, 211, 153, 0.55);
-            background: rgba(16, 185, 129, 0.16);
-            color: #6ee7b7;
-        }
-
-        .stage-tile.current {
-            border-color: #c084fc;
-            background: rgba(192, 132, 252, 0.24);
-            color: #ffffff;
-            box-shadow: 0 0 12px rgba(192, 132, 252, 0.4);
-        }
-
-        .stage-tile.boss {
-            border-color: rgba(251, 191, 36, 0.55);
-        }
-
-        .stage-tile.locked {
-            opacity: 0.35;
-            pointer-events: none;
-        }
-
-        .leaderboard-modal {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(6, 10, 19, 0.78);
-            backdrop-filter: blur(10px);
-            z-index: 115;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-        }
-
-        .leaderboard-card {
-            position: relative;
-            background: #0f172a;
-            border: 1px solid rgba(251, 191, 36, 0.35);
-            border-radius: 22px;
-            padding: 20px 16px;
-            width: 100%;
-            max-width: 390px;
-            max-height: 86vh;
-            display: flex;
-            flex-direction: column;
-            gap: 11px;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
-        }
-
-        .lb-tabs {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
-        }
-
-        .lb-tab-btn {
-            background: rgba(2, 6, 23, 0.75);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            color: #94a3b8;
-            border-radius: 10px;
-            padding: 8px 6px;
-            font-size: 11px;
-            font-weight: 900;
-            cursor: pointer;
-        }
-
-        .lb-tab-btn.active {
-            background: rgba(251, 191, 36, 0.2);
-            border-color: rgba(251, 191, 36, 0.6);
-            color: #fde68a;
-        }
-
-        .lb-list {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            overflow-y: auto;
-            max-height: 270px;
-            padding-right: 2px;
-        }
-
-        .lb-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            background: rgba(2, 6, 23, 0.72);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 11px;
-            padding: 8px 10px;
-            font-size: 12px;
-            font-weight: 800;
-        }
-
-        .lb-row.me {
-            border-color: rgba(56, 189, 248, 0.65);
-            background: rgba(56, 189, 248, 0.14);
-        }
-
-        .lb-rank {
-            width: 24px;
-            text-align: center;
-            color: #fbbf24;
-            font-weight: 900;
-        }
-
-        .lb-name {
-            flex: 1;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            text-align: left;
-        }
-
-        .lb-metrics {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 11px;
-            white-space: nowrap;
-        }
-
-        .recovery-box {
-            position: relative;
-            background: rgba(2, 6, 23, 0.65);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 14px;
-            padding: 10px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            text-align: left;
-        }
-
-        .recovery-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 6px;
-            font-size: 10.5px;
-            font-weight: 800;
-            color: #cbd5e1;
-        }
-
-        .info-trigger-wrap {
-            position: relative;
-            display: inline-flex;
-            align-items: center;
-        }
-
-        .info-badge-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            background: rgba(56, 189, 248, 0.18);
-            border: 1px solid rgba(56, 189, 248, 0.55);
-            color: #7dd3fc;
-            font-size: 11px;
-            font-weight: 900;
-            font-style: italic;
-            cursor: pointer;
-            padding: 0;
-        }
-
-        .info-tooltip-box {
-            display: none;
-            position: absolute;
-            bottom: 26px;
-            right: 0;
-            width: 255px;
-            background: #020617;
-            border: 1px solid rgba(56, 189, 248, 0.55);
-            border-radius: 12px;
-            padding: 9px 11px;
-            font-size: 10.5px;
-            font-weight: 600;
-            line-height: 1.42;
-            color: #e2e8f0;
-            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.8);
-            z-index: 130;
-        }
-
-        .info-trigger-wrap:hover .info-tooltip-box,
-        .info-trigger-wrap.open .info-tooltip-box {
-            display: block;
-        }
-
-        .recovery-row {
-            display: flex;
-            gap: 6px;
-        }
-
-        .recovery-input {
-            flex: 1;
-            background: #020617;
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            color: #f8fafc;
-            border-radius: 9px;
-            padding: 7px 9px;
-            font-size: 11px;
-            font-weight: 800;
-            text-transform: uppercase;
-            outline: none;
-        }
-
-        .gameover-transparent-modal {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(6, 10, 19, 0.42);
-            backdrop-filter: blur(5px);
-            -webkit-backdrop-filter: blur(5px);
-            z-index: 105;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-            animation: backdropReveal 0.45s ease forwards;
-        }
-
-        .gameover-glass-card {
-            background: rgba(15, 23, 42, 0.86);
-            border: 1px solid rgba(255, 255, 255, 0.24);
-            border-radius: 22px;
-            padding: 20px 18px;
-            width: 100%;
-            max-width: 370px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            text-align: center;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 36px rgba(251, 191, 36, 0.22);
-            animation: victoryCardEntrance 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-
-        @keyframes backdropReveal {
-            from { opacity: 0; backdrop-filter: blur(0px); }
-            to { opacity: 1; backdrop-filter: blur(5px); }
-        }
-
-        @keyframes victoryCardEntrance {
-            0% { opacity: 0; transform: scale(0.72) translateY(34px); filter: brightness(1.6); }
-            65% { opacity: 1; transform: scale(1.03) translateY(-4px); filter: brightness(1.12); }
-            100% { opacity: 1; transform: scale(1) translateY(0); filter: brightness(1); }
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-        }
-
-        .stat-box {
-            background: rgba(2, 6, 23, 0.65);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 12px;
-            padding: 8px 6px;
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-
-        .stat-label {
-            font-size: 9px;
-            font-weight: 800;
-            color: #94a3b8;
-            text-transform: uppercase;
-        }
-
-        .stat-value {
-            font-size: 14px;
-            font-weight: 900;
-            color: #f8fafc;
-        }
-
-        .share-row-2 {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-        }
-
-        .share-btn {
-            padding: 11px 10px;
-            font-size: 12px;
-            font-weight: 800;
-            background: linear-gradient(135deg, #f43f5e, #e11d48);
-            color: #ffffff;
-            border: none;
-            border-radius: 12px;
-            cursor: pointer;
-            box-shadow: 0 6px 18px rgba(244, 63, 94, 0.35);
-        }
-
-        .challenge-btn {
-            padding: 11px 10px;
-            font-size: 12px;
-            font-weight: 800;
-            background: linear-gradient(135deg, #8b5cf6, #6d28d9);
-            color: #ffffff;
-            border: none;
-            border-radius: 12px;
-            cursor: pointer;
-        }
-
-        .rematch-btn {
-            padding: 12px 14px;
-            font-size: 13px;
-            font-weight: 900;
-            background: linear-gradient(135deg, #10b981, #059669);
-            color: #ffffff;
-            border: none;
-            border-radius: 12px;
-            cursor: pointer;
-        }
-
-        .share-feedback {
-            font-size: 11px;
-            font-weight: 700;
-            color: #fde68a;
-            min-height: 15px;
-        }
-
-        .modal-card {
-            background: #0f172a;
-            border: 1px solid var(--panel-border);
-            border-radius: 22px;
-            padding: 20px;
-            width: 100%;
-            max-width: 370px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            text-align: center;
-        }
-
-        .modal-card h1 {
-            margin: 0;
-            font-size: 24px;
-            font-weight: 900;
-            letter-spacing: 1px;
-            background: linear-gradient(90deg, #38bdf8, #fb7185);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        #nick-input, #join-code-input {
-            background: #020617;
-            border: 1px solid rgba(255,255,255,0.18);
-            color: #fff;
-            padding: 11px 13px;
-            border-radius: 12px;
-            font-size: 14px;
-            font-weight: 700;
-            text-align: center;
-            outline: none;
-        }
-
-        .join-code-row {
-            display: flex;
-            gap: 6px;
-        }
-
-        #join-code-input {
-            flex: 1;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-        }
-
-        .dance-lobby-panel {
-            display: none;
-            flex-direction: column;
-            gap: 9px;
-            background: rgba(2, 6, 23, 0.76);
-            border: 1px solid rgba(56, 189, 248, 0.35);
-            border-radius: 15px;
-            padding: 11px;
-        }
-
-        #dance-lobby-canvas {
-            width: 100%;
-            height: 112px;
-            border-radius: 11px;
-            background: linear-gradient(180deg, #070d1b 0%, #16233d 100%);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            display: block;
-        }
-
-        .invite-share-card {
-            display: none;
-            flex-direction: column;
-            gap: 7px;
-            background: rgba(15, 23, 42, 0.92);
-            border: 1px dashed rgba(251, 191, 36, 0.55);
-            border-radius: 12px;
-            padding: 9px;
-        }
-
-        .invite-code-display {
-            font-size: 20px;
-            font-weight: 900;
-            letter-spacing: 4px;
-            color: #fbbf24;
-        }
-
-        .invite-btn-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
-        }
-
-        .bot-warmup-box {
-            display: none;
-            flex-direction: column;
-            gap: 6px;
-            background: rgba(245, 158, 11, 0.14);
-            border: 1px solid rgba(251, 191, 36, 0.45);
-            border-radius: 11px;
-            padding: 8px;
-            font-size: 11px;
-            color: #fde68a;
-        }
-
-        .lobby-box {
-            display: none;
-            flex-direction: column;
-            gap: 10px;
-            background: rgba(2, 6, 23, 0.72);
-            border: 1px solid rgba(56, 189, 248, 0.35);
-            border-radius: 14px;
-            padding: 12px;
-        }
-
-        .lobby-top-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 11px;
-            font-weight: 900;
-        }
-
-        .lobby-players {
-            display: grid;
-            grid-template-columns: 1fr auto 1fr;
-            align-items: center;
-            gap: 6px;
-            font-size: 12px;
-            font-weight: 800;
-        }
-
-        .lobby-slot {
-            background: rgba(15, 23, 42, 0.9);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 10px;
-            padding: 8px 6px;
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-        }
-
-        .lobby-status-tag {
-            font-size: 10px;
-            font-weight: 900;
-            color: #fbbf24;
-        }
-
-        .lobby-status-tag.ready {
-            color: #34d399;
-        }
-
-        .btn-stack {
-            display: flex;
-            flex-direction: column;
-            gap: 7px;
-        }
-
-        .primary-btn {
-            padding: 11px 14px;
-            font-size: 13px;
-            font-weight: 800;
-            background: linear-gradient(135deg, #38bdf8, #0284c7);
-            color: white;
-            border: none;
-            border-radius: 12px;
-            cursor: pointer;
-        }
-
-        .campaign-btn {
-            padding: 11px 14px;
-            font-size: 13px;
-            font-weight: 900;
-            background: linear-gradient(135deg, #a855f7, #7c3aed);
-            color: white;
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            border-radius: 12px;
-            cursor: pointer;
-            box-shadow: 0 6px 18px rgba(124, 58, 237, 0.35);
-        }
-
-        .invite-btn {
-            padding: 11px 14px;
-            font-size: 13px;
-            font-weight: 800;
-            background: linear-gradient(135deg, #10b981, #059669);
-            color: white;
-            border: none;
-            border-radius: 12px;
-            cursor: pointer;
-        }
-
-        .invite-btn.cancel-ready {
-            background: linear-gradient(135deg, #f59e0b, #d97706);
-        }
-
-        .lb-open-btn {
-            padding: 10px 14px;
-            font-size: 12px;
-            font-weight: 800;
-            background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(245, 158, 11, 0.12));
-            color: #fde68a;
-            border: 1px solid rgba(251, 191, 36, 0.42);
-            border-radius: 12px;
-            cursor: pointer;
-        }
-
-        .secondary-btn {
-            padding: 10px 12px;
-            font-size: 12px;
-            font-weight: 700;
-            background: rgba(255,255,255,0.07);
-            color: #e2e8f0;
-            border: 1px solid var(--panel-border);
-            border-radius: 12px;
-            cursor: pointer;
-        }
-
-        #status-msg {
-            font-size: 11.5px;
-            color: var(--accent-gold);
-            min-height: 16px;
-            font-weight: 700;
-        }
-
-        #vs-countdown-overlay {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(2, 6, 23, 0.72);
-            backdrop-filter: blur(5px);
-            z-index: 118;
-            align-items: center;
-            justify-content: center;
-            flex-direction: column;
-            gap: 6px;
-            pointer-events: none;
-        }
-
-        #vs-countdown-banner {
-            font-size: 16px;
-            font-weight: 900;
-            color: #fbbf24;
-            letter-spacing: 0.6px;
-        }
-
-        #vs-countdown-digit {
-            font-size: 56px;
-            font-weight: 900;
-            color: #ffffff;
-            text-shadow: 0 0 28px rgba(56, 189, 248, 0.85);
-        }
-    </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>STICK BLAST — 3D & Sanatsal Arena</title>
+<style>
+:root {
+    --bg-panel: rgba(9, 15, 30, 0.82);
+    --border-glass: rgba(255, 255, 255, 0.14);
+    --accent-blue: #38bdf8;
+    --accent-red: #fb7185;
+    --accent-amber: #fbbf24;
+    --accent-green: #34d399;
+    --text-main: #f8fafc;
+}
+* { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #050914;
+    color: var(--text-main);
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+}
+#game-root {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#canvas {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.hud-top {
+    position: fixed;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    pointer-events: none;
+}
+.hud-top > * { pointer-events: auto; }
+.hp-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glass);
+    backdrop-filter: blur(10px);
+    border-radius: 12px;
+    padding: 8px 12px;
+    min-width: 175px;
+}
+.hp-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 5px;
+}
+.hp-track {
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+.hp-fill {
+    height: 100%;
+    width: 100%;
+    border-radius: 999px;
+    transition: width 0.2s ease;
+}
+.center-hud {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+}
+.turn-pill {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glass);
+    backdrop-filter: blur(10px);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+}
+.sub-status-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 700;
+}
+.badge-chip {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glass);
+    padding: 4px 9px;
+    border-radius: 8px;
+}
+.badge-chip.urgent {
+    color: #fda4af;
+    border-color: rgba(251, 113, 133, 0.7);
+    animation: pulseUrgent 0.6s infinite alternate;
+}
+@keyframes pulseUrgent {
+    from { transform: scale(1); }
+    to { transform: scale(1.06); }
+}
+.top-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.icon-btn {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glass);
+    color: #fff;
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.icon-btn.music-off { opacity: 0.55; }
+.hud-bottom {
+    position: fixed;
+    bottom: 10px;
+    left: 12px;
+    right: 12px;
+    z-index: 15;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    pointer-events: none;
+}
+.hud-bottom > * { pointer-events: auto; }
+.ctrl-cluster {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glass);
+    backdrop-filter: blur(10px);
+    border-radius: 14px;
+    padding: 8px 10px;
+}
+.dpad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(2, 38px);
+    gap: 5px;
+}
+.pad-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #fff;
+    border-radius: 9px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+}
+.pad-btn:active { background: rgba(56, 189, 248, 0.3); }
+.fuel-box { width: 96px; }
+.fuel-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 800;
+    margin-bottom: 4px;
+}
+.fuel-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+.fuel-fill {
+    height: 100%;
+    width: 100%;
+    transition: width 0.12s linear;
+}
+.mid-fire-panel {
+    flex: 1;
+    max-width: 440px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glass);
+    backdrop-filter: blur(10px);
+    border-radius: 14px;
+    padding: 8px 12px;
+}
+.skills-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 7px;
+}
+.sk-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #f8fafc;
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+}
+.sk-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.sk-btn.active { border-color: var(--accent-blue); background: rgba(56, 189, 248, 0.25); }
+.sk-btn.ammo-digger-active { border-color: #c084fc; background: rgba(192, 132, 252, 0.28); }
+.sk-btn.ammo-ice-active { border-color: #38bdf8; background: rgba(56, 189, 248, 0.28); }
+.power-ruler {
+    position: relative;
+    width: 100%;
+    height: 22px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+    margin-bottom: 7px;
+}
+.power-fill {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #22c55e, #fbbf24, #ef4444);
+}
+.ghost-power-fill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 1;
+    display: none;
+    background: rgba(255, 255, 255, 0.2);
+    border-right: 2px dashed rgba(255, 255, 255, 0.75);
+}
+.prev-power-badge {
+    position: absolute;
+    top: -18px;
+    transform: translateX(-50%);
+    display: none;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 800;
+}
+#ruler-ticks {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 4px;
+    pointer-events: none;
+    z-index: 3;
+}
+.ruler-tick { width: 1px; height: 5px; background: rgba(255, 255, 255, 0.25); align-self: flex-end; }
+.ruler-tick.mid { height: 9px; background: rgba(255, 255, 255, 0.45); }
+.ruler-tick.major { height: 13px; background: rgba(255, 255, 255, 0.75); }
+.fire-action-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.fire-btn {
+    flex: 1;
+    background: linear-gradient(135deg, #f43f5e, #e11d48);
+    border: none;
+    color: #fff;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(244, 63, 94, 0.35);
+}
+.rage-cluster {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-glass);
+    backdrop-filter: blur(10px);
+    border-radius: 14px;
+    padding: 8px 10px;
+}
+.rage-ring {
+    --rage-deg: 0deg;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: conic-gradient(#fbbf24 var(--rage-deg), rgba(255, 255, 255, 0.14) 0deg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.rage-inner {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #090f1e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+}
+.power-trigger-btn {
+    background: rgba(251, 191, 36, 0.15);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    color: #fde68a;
+    border-radius: 9px;
+    padding: 6px 9px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+}
+.power-trigger-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.power-trigger-btn.ready { background: rgba(251, 191, 36, 0.35); box-shadow: 0 0 12px rgba(251, 191, 36, 0.45); }
+.power-trigger-btn.armed { background: rgba(244, 63, 94, 0.38); border-color: #fb7185; color: #fff; }
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgba(3, 7, 18, 0.78);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+.modal-card {
+    width: 100%;
+    max-width: 430px;
+    background: #0b1326;
+    border: 1px solid var(--border-glass);
+    border-radius: 18px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.modal-card h2, .modal-card p { margin: 0; }
+.input-row { display: flex; gap: 8px; }
+.text-input {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    outline: none;
+}
+.btn-col { display: flex; flex-direction: column; gap: 8px; }
+.menu-btn {
+    width: 100%;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    border-radius: 11px;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+}
+.menu-btn.primary {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    border-color: transparent;
+}
+.menu-btn.invite {
+    background: linear-gradient(135deg, #0d9488, #059669);
+    border-color: transparent;
+}
+#ready-lobby-box {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    padding: 12px;
+}
+.lobby-slot {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 800;
+}
+.lobby-state.ready { color: #34d399; }
+.lobby-ready-btn.cancel-ready { background: rgba(251, 113, 133, 0.25); border-color: #fb7185; }
+#vs-countdown-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(3, 7, 18, 0.65);
+    font-size: 56px;
+    font-weight: 900;
+}
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+.stat-box {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    padding: 8px;
+    text-align: center;
+}
+.stat-box .lbl { font-size: 10px; opacity: 0.75; font-weight: 700; }
+.stat-box .val { font-size: 15px; font-weight: 900; margin-top: 2px; }
+</style>
 </head>
 <body>
-
-<button id="pwa-install-btn" onclick="triggerInstallPrompt()">📲 Uygulamayı İndir</button>
-
-<div id="vs-countdown-overlay">
-    <div id="vs-countdown-banner">DÜELLO BAŞLIYOR</div>
-    <div id="vs-countdown-digit">3</div>
-</div>
-
-<div id="app">
-    <div id="top-hud">
-        <div class="player-box">
-            <div class="player-meta">
-                <span class="p-name" style="color:var(--accent-blue);" id="p1-label">P1</span>
-                <span class="hp-badge" id="p1-hp-val">100 HP</span>
+<div id="game-root">
+    <div class="hud-top">
+        <div class="hp-card">
+            <div class="hp-header">
+                <span id="p1-label">Oyuncu 1</span>
+                <span id="p1-hp-val">100 HP</span>
             </div>
-            <div class="hp-track"><div id="p1-hp-fill" class="hp-fill"></div></div>
+            <div class="hp-track"><div id="p1-hp-fill" class="hp-fill" style="background:#22c55e;"></div></div>
         </div>
 
-        <div class="top-center-actions">
-            <div id="conn-badge">ARENA</div>
-            <div class="sys-btns">
-                <button class="icon-btn" id="sound-btn" onclick="toggleSound()" title="Ses Efektleri">🔊</button>
-                <button class="icon-btn" id="music-btn" onclick="toggleMusic()" title="Fon Müziği">🎵</button>
-                <button class="icon-btn" onclick="playSfx('ui_primary'); toggleQuickMenu(true)" title="Menü">☰</button>
+        <div class="center-hud">
+            <div id="turn-text" class="turn-pill">SIRA SENDE</div>
+            <div class="sub-status-row">
+                <span id="conn-badge" class="badge-chip">MENÜ</span>
+                <span id="stage-banner-tag" class="badge-chip" style="display:none;"></span>
+                <span id="wind-display" class="badge-chip">Rüzgar: Sakin (0)</span>
+                <span id="prev-wind-ghost" class="badge-chip" style="display:none;"></span>
+                <span id="timer-display" class="badge-chip">20s</span>
             </div>
         </div>
 
-        <div class="player-box">
-            <div class="player-meta">
-                <span class="hp-badge" id="p2-hp-val">100 HP</span>
-                <span class="p-name" style="color:var(--accent-red);" id="p2-label">P2</span>
+        <div class="top-actions">
+            <div class="hp-card">
+                <div class="hp-header">
+                    <span id="p2-label">Rakip</span>
+                    <span id="p2-hp-val">100 HP</span>
+                </div>
+                <div class="hp-track"><div id="p2-hp-fill" class="hp-fill" style="background:#22c55e;"></div></div>
             </div>
-            <div class="hp-track"><div id="p2-hp-fill" class="hp-fill"></div></div>
+            <button id="music-btn" class="icon-btn" onclick="toggleMusic()" title="Müzik">🎵</button>
+            <button id="sound-btn" class="icon-btn" onclick="toggleSound()" title="Ses">🔊</button>
+            <button class="icon-btn" onclick="openMenu()" title="Menü">☰</button>
         </div>
     </div>
 
-    <div id="arena-wrapper">
-        <div id="env-pill">
-            <div id="stage-banner-tag">BÖLÜM 1/50</div>
-            <div id="turn-text">HAZIR</div>
-            <div id="prev-wind-ghost">Önceki Rüzgar: 0</div>
-            <div class="env-bottom-row">
-                <span id="wind-display">Rüzgar: 0</span>
-                <div class="env-divider"></div>
-                <span id="timer-display">20s</span>
-            </div>
-        </div>
-        <canvas id="canvas"></canvas>
-    </div>
+    <canvas id="canvas"></canvas>
 
-    <div id="control-deck">
-        <div class="speed-ruler-box">
-            <div class="ruler-numbers">
-                <span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span><span>60</span><span>70</span><span>80</span><span>90</span><span>100</span>
-            </div>
-            <div class="power-wrapper">
-                <div class="ruler-ticks" id="ruler-ticks"></div>
-                <div id="ghost-power-fill"></div>
-                <div id="prev-power-badge">ÖNCEKİ 0</div>
-                <div id="power-fill"></div>
-            </div>
-        </div>
+    <div id="vs-countdown-overlay"></div>
 
-        <div class="groups-grid">
-            <div class="group-card">
-                <div class="group-title">ÖZEL MÜHİMMAT</div>
-                <div class="chip-row-2">
-                    <button class="chip" id="ammo-digger" onclick="toggleSpecialAmmo('digger')">⛏️ Kazıcı</button>
-                    <button class="chip" id="ammo-ice" onclick="toggleSpecialAmmo('ice')">❄️ Buz (3T)</button>
+    <div class="hud-bottom">
+        <div class="ctrl-cluster">
+            <canvas id="angle-canvas" width="120" height="120"></canvas>
+            <div>
+                <div class="dpad-grid">
+                    <div></div>
+                    <button id="btn-up" class="pad-btn">▲</button>
+                    <div></div>
+                    <button id="btn-left" class="pad-btn">◀</button>
+                    <button id="btn-down" class="pad-btn">▼</button>
+                    <button id="btn-right" class="pad-btn">▶</button>
                 </div>
-            </div>
-
-            <div class="group-card">
-                <div class="group-title">YETENEKLER</div>
-                <div class="chip-row-3">
-                    <button class="chip" id="sk-plane" onclick="togglePlaneSkill()">✈️ Uçak (3T)</button>
-                    <button class="chip" id="sk-stealth" onclick="activateStealth()">👻 Görünmez</button>
-                    <button class="chip heal-chip" id="sk-heal" onclick="useHeal()">✚ +25 Can</button>
+                <div class="fuel-box" style="margin-top:6px;">
+                    <div class="fuel-top"><span>YAKIT</span><span id="fuel-val">100%</span></div>
+                    <div class="fuel-track"><div id="fuel-bar-fill" class="fuel-fill" style="background:#34d399;"></div></div>
                 </div>
             </div>
         </div>
 
-        <div class="bottom-controls">
-            <div class="dpad">
-                <button class="pad-btn" id="btn-up">▲</button>
-                <button class="pad-btn" id="btn-left">◀</button>
-                <button class="pad-btn" id="btn-down">▼</button>
-                <button class="pad-btn" id="btn-right">▶</button>
+        <div class="mid-fire-panel">
+            <div class="skills-row">
+                <button id="ammo-digger" class="sk-btn" onclick="toggleSpecialAmmo('digger')">⛏️ Delici</button>
+                <button id="ammo-ice" class="sk-btn" onclick="toggleSpecialAmmo('ice')">❄️ Buz (3T)</button>
+                <button id="sk-plane" class="sk-btn" onclick="togglePlaneSkill()">✈️ Uçak (3T)</button>
+                <button id="sk-stealth" class="sk-btn" onclick="activateStealth()">👻 Görünmez</button>
+                <button id="sk-heal" class="sk-btn" onclick="useHeal()">✚ +25 Can</button>
             </div>
-
-            <div class="angle-dial-box">
-                <canvas id="angle-canvas" width="128" height="128"></canvas>
-                <div class="dial-sub">ENERJİ <span id="fuel-val" style="color:#34d399;">100%</span></div>
-                <div class="fuel-bar-track">
-                    <div id="fuel-bar-fill"></div>
+            <div style="position:relative;">
+                <div id="prev-power-badge" class="prev-power-badge"></div>
+                <div class="power-ruler">
+                    <div id="ghost-power-fill" class="ghost-power-fill"></div>
+                    <div id="power-fill" class="power-fill"></div>
+                    <div id="ruler-ticks"></div>
                 </div>
             </div>
+            <div class="fire-action-row">
+                <button id="fire-btn" class="fire-btn">🔥 ATEŞ ET (BASILI TUT)</button>
+            </div>
+        </div>
 
-            <div class="fire-cluster">
-                <button class="power-side-btn" id="power-trigger-btn" onclick="activatePowerBoost()" disabled>
-                    🔥<br>POWER<br><span id="power-btn-pct">0%</span>
+        <div class="rage-cluster">
+            <div id="rage-ring" class="rage-ring">
+                <div class="rage-inner">⚡</div>
+            </div>
+            <div>
+                <div id="rage-sub-label" style="font-size:11px;font-weight:800;margin-bottom:4px;">KIZGIN 0%</div>
+                <button id="power-trigger-btn" class="power-trigger-btn" disabled onclick="activatePowerBoost()">
+                    +50% <span id="power-btn-pct">0%</span>
                 </button>
-                <div class="fire-wrap">
-                    <div id="rage-ring"></div>
-                    <button id="fire-btn">
-                        <span>ATEŞ</span>
-                        <span id="rage-sub-label">KIZGIN 0%</span>
-                    </button>
-                </div>
             </div>
         </div>
     </div>
 
-    <div class="quick-modal" id="quick-menu-modal">
-        <div class="quick-card">
-            <button class="close-x-btn" onclick="playSfx('ui_back'); toggleQuickMenu(false)">✕</button>
-            <h2 style="margin:0; font-size:17px; font-weight:900; color:#38bdf8;">OYUN MENÜSÜ</h2>
-            <p style="margin:0; font-size:12px; color:#cbd5e1;">Online maç arka planda aktif kalır.</p>
-            <button class="primary-btn" onclick="playSfx('ui_primary'); toggleQuickMenu(false)">▶ Oyuna Devam Et</button>
-            <button class="campaign-btn" onclick="playSfx('ui_primary'); toggleQuickMenu(false); openStageSelect()">🐉 50 Bölüm Haritası</button>
-            <button class="lb-open-btn" onclick="playSfx('ui_primary'); openLeaderboard()">🏆 Liderlik Tablosu</button>
-            <button class="secondary-btn" onclick="playSfx('ui_back'); exitToMainMenu()">🏠 Ana Menüye Dön</button>
-        </div>
-    </div>
-
-    <div class="overlay-modal" id="menu-modal" style="display:flex;">
+    <div id="menu-modal" class="modal-backdrop">
         <div class="modal-card">
-            <h1>STICK BLAST</h1>
-            <input type="text" id="nick-input" placeholder="Takma Adın (Nickname)" maxlength="12">
-            <div id="status-msg"></div>
+            <h2>STICK BLAST ARENA</h2>
+            <p style="font-size:12px;opacity:0.8;">3D gölgeli karakterler, sanatsal haritalar ve anlık düello.</p>
+            <input id="nick-input" class="text-input" maxlength="14" placeholder="Takma adın..." />
 
-            <div class="dance-lobby-panel" id="dance-lobby-panel">
-                <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:800;">
-                    <span id="dance-lobby-title" style="color:#38bdf8;">🎵 Rakip Aranıyor...</span>
-                    <span id="dance-elapsed-label" style="color:#fbbf24;">00:00</span>
+            <div id="main-buttons" class="btn-col">
+                <button class="menu-btn primary" onclick="startQuickMatch()">⚡ Hızlı Eşleşme (Online)</button>
+                <button class="menu-btn invite" onclick="createInviteLink()">🤝 Arkadaşını Davet Et (Oda Kur)</button>
+                <div class="input-row">
+                    <input id="join-code-input" class="text-input" maxlength="8" placeholder="Oda kodu..." />
+                    <button class="menu-btn" style="width:auto;" onclick="joinInvitedRoom(document.getElementById('join-code-input').value)">Katıl</button>
                 </div>
-                <canvas id="dance-lobby-canvas" width="340" height="112"></canvas>
-
-                <div class="invite-share-card" id="invite-share-card">
-                    <div style="font-size:9.5px; font-weight:800; color:#94a3b8;">ODA KODU</div>
-                    <div class="invite-code-display" id="invite-room-code-text">-----</div>
-                    <div class="invite-btn-grid">
-                        <button type="button" class="secondary-btn" onclick="copyInviteRoomLink()">📋 Linki Kopyala</button>
-                        <button type="button" class="invite-btn" style="padding:8px 10px; font-size:11px;" onclick="shareInviteRoom()">💬 Link / WP Gönder</button>
-                    </div>
-                </div>
-
-                <div class="bot-warmup-box" id="bot-warmup-box">
-                    <span>Şimdilik çevrimiçi rakip bulunamadı. Beklerken botla ısınmak ister misin?</span>
-                    <button type="button" class="primary-btn" style="padding:8px 10px; font-size:11.5px;" onclick="acceptBotWarmup()">🤖 Botla Isın</button>
-                </div>
+                <button class="menu-btn" onclick="startOffline('bot')">🤖 Bota Karşı Oyna</button>
+                <button class="menu-btn" onclick="startOffline('local2p')">👥 2 Kişilik (Aynı Cihaz)</button>
             </div>
 
-            <div class="lobby-box" id="ready-lobby-box">
-                <div class="lobby-top-row">
-                    <span style="color:#38bdf8; letter-spacing:0.6px;">DÜELLO LOBİSİ</span>
-                    <span style="color:#fbbf24;" id="lobby-timer-label">45s</span>
+            <div id="ready-lobby-box">
+                <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;">
+                    <span>HAZIRLIK LOBİSİ</span>
+                    <span id="lobby-timer-label">45s</span>
                 </div>
-                <div class="lobby-players">
-                    <div class="lobby-slot">
-                        <span id="lobby-p1-name">Oyuncu 1</span>
-                        <span class="lobby-status-tag" id="lobby-p1-state">Bekleniyor</span>
-                    </div>
-                    <span style="font-size:11px; color:#94a3b8;">VS</span>
-                    <div class="lobby-slot">
-                        <span id="lobby-p2-name">Oyuncu 2</span>
-                        <span class="lobby-status-tag" id="lobby-p2-state">Bekleniyor</span>
-                    </div>
+                <div class="lobby-slot">
+                    <span id="lobby-p1-name">Oyuncu 1</span>
+                    <span id="lobby-p1-state" class="lobby-state">⏳ Bekleniyor</span>
                 </div>
-                <button class="invite-btn" id="lobby-ready-btn" onclick="toggleLobbyReady()">✅ Hazırım</button>
+                <div class="lobby-slot">
+                    <span id="lobby-p2-name">Oyuncu 2</span>
+                    <span id="lobby-p2-state" class="lobby-state">⏳ Bekleniyor</span>
+                </div>
+                <button id="lobby-ready-btn" class="menu-btn primary lobby-ready-btn" onclick="toggleLobbyReady()">✅ Hazırım</button>
             </div>
 
-            <div class="btn-stack" id="main-buttons">
-                <button class="primary-btn" onclick="playSfx('ui_primary'); startQuickMatch()">⚡ Hızlı Eşleşme (Online)</button>
-                <button class="invite-btn" onclick="playSfx('ui_invite'); createInviteLink()">🔗 Arkadaşını Davet Et (Oda Kur)</button>
-
-                <div class="join-code-row">
-                    <input type="text" id="join-code-input" placeholder="Oda Kodu (Örn: A7K9M)" maxlength="6">
-                    <button type="button" class="primary-btn" style="padding:10px 14px;" onclick="playSfx('ui_primary'); joinByCodeInput()">Katıl</button>
-                </div>
-
-                <button class="campaign-btn" onclick="playSfx('ui_primary'); openStageSelect()">🐉 50 Bölüm Macera (Canavar Avı)</button>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px;">
-                    <button class="secondary-btn" onclick="playSfx('ui_mode'); startOffline('bot')">🤖 Bota Karşı</button>
-                    <button class="secondary-btn" onclick="playSfx('ui_mode'); startOffline('local2p')">📱 Aynı Cihazda 2 Kişi</button>
-                </div>
-                <button class="lb-open-btn" onclick="playSfx('ui_primary'); openLeaderboard()">🏆 Liderlik Tablosu</button>
-            </div>
-
-            <button class="secondary-btn" id="cancel-wait-btn" style="display:none;" onclick="playSfx('ui_back'); cancelWaiting()">İptal Et</button>
+            <button id="cancel-wait-btn" class="menu-btn" style="display:none;" onclick="cancelWaiting()">❌ Aramayı / Odayı İptal Et</button>
+            <div id="status-msg" style="font-size:12px;font-weight:700;color:#7dd3fc;min-height:16px;"></div>
         </div>
     </div>
 
-    <div class="stage-modal" id="stage-select-modal">
-        <div class="stage-card">
-            <button class="close-x-btn" onclick="playSfx('ui_back'); closeStageSelect()">✕</button>
-            <h2 style="margin:0; font-size:18px; font-weight:900; color:#c084fc; text-align:center;">🐉 50 BÖLÜM MACERA</h2>
-            <div style="font-size:11px; color:#cbd5e1; text-align:center;" id="stage-progress-summary">Geçilen Bölüm: 0 / 50</div>
-            <div class="stage-grid" id="stage-grid-container"></div>
-            <button class="campaign-btn" id="play-next-stage-btn" onclick="playSfx('ui_primary'); startNextUnlockedStage()">▶ Sıradaki Bölümü Oyna</button>
-        </div>
-    </div>
-
-    <div class="leaderboard-modal" id="leaderboard-modal">
-        <div class="leaderboard-card">
-            <button class="close-x-btn" onclick="playSfx('ui_back'); closeLeaderboard()">✕</button>
-            <h2 style="margin:0; font-size:18px; font-weight:900; color:#fbbf24; text-align:center;">🏆 LİDERLİK TABLOSU</h2>
-
-            <div class="lb-tabs">
-                <button type="button" class="lb-tab-btn active" id="lb-tab-vs" onclick="switchLeaderboardTab('vs')">⚔️ Online VS</button>
-                <button type="button" class="lb-tab-btn" id="lb-tab-campaign" onclick="switchLeaderboardTab('campaign')">🐉 50 Bölüm</button>
-            </div>
-
-            <div style="font-size:11px; color:#94a3b8; text-align:center;" id="lb-my-rank-banner">Sıralama yükleniyor...</div>
-
-            <div class="lb-list" id="lb-list-container"></div>
-
-            <div class="recovery-box">
-                <div class="recovery-header">
-                    <span>Kurtarma Kodun: <span id="my-recovery-code" style="color:#38bdf8;">----</span></span>
-                    <div style="display:flex; align-items:center; gap:5px;">
-                        <div class="info-trigger-wrap" id="recovery-info-wrap">
-                            <button type="button" class="info-badge-btn" onclick="toggleInfoTooltip(event)" aria-label="Kurtarma kodu bilgisi">i</button>
-                            <div class="info-tooltip-box" id="recovery-info-tooltip">
-                                Sistemimizde klasik üyelik/şifre yoktur. Başka cihazda veya tarayıcıda bu kodu girerek aynı hesabına geçebilir, mevcut galibiyet, seri ve 50 bölüm ilerlemenle oyuna devam edebilirsin.
-                            </div>
-                        </div>
-                        <button type="button" class="icon-btn" onclick="copyMyRecoveryCode()">Kopyala</button>
-                    </div>
-                </div>
-                <div class="recovery-row">
-                    <input type="text" class="recovery-input" id="recovery-code-input" placeholder="Başka cihazdan kod gir (SB-...)" maxlength="14">
-                    <button type="button" class="primary-btn" style="padding:7px 11px; font-size:11px;" onclick="recoverAccountByCode()">Geri Yükle</button>
-                </div>
-                <div id="recovery-feedback" style="font-size:10.5px; color:#34d399; min-height:14px;"></div>
-            </div>
-        </div>
-    </div>
-
-    <div class="gameover-transparent-modal" id="gameover-modal">
-        <div class="gameover-glass-card">
-            <h1 id="modal-title" style="margin:0; font-size:22px; font-weight:900; background:linear-gradient(90deg,#fbbf24,#fb7185); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">ZAFER!</h1>
-            <p id="modal-sub" style="margin:0; color:#e2e8f0; font-size:12px; font-weight:600;"></p>
-
+    <div id="gameover-modal" class="modal-backdrop" style="display:none;">
+        <div class="modal-card">
+            <h2 id="modal-title">MAÇ SONA ERDİ</h2>
+            <p id="modal-sub" style="font-size:12px;opacity:0.85;"></p>
             <div class="stats-grid">
-                <div class="stat-box">
-                    <span class="stat-label">Kalan Can</span>
-                    <span class="stat-value" style="color:#34d399;" id="stat-hp">100</span>
-                </div>
-                <div class="stat-box">
-                    <span class="stat-label">Kritik Vuruş</span>
-                    <span class="stat-value" style="color:#fb7185;" id="stat-crit">0</span>
-                </div>
-                <div class="stat-box">
-                    <span class="stat-label">Galibiyet Serisi</span>
-                    <span class="stat-value" style="color:#fbbf24;" id="stat-streak">🔥 1</span>
-                </div>
+                <div class="stat-box"><div class="lbl">KALAN CAN</div><div id="stat-hp" class="val">0 HP</div></div>
+                <div class="stat-box"><div class="lbl">KRİTİK</div><div id="stat-crit" class="val">0</div></div>
+                <div class="stat-box"><div class="lbl">SERİ</div><div id="stat-streak" class="val">🔥 1</div></div>
             </div>
-
-            <div class="share-row-2">
-                <button class="share-btn" onclick="shareVictoryCard()">📣 Sosyal Medyada Paylaş</button>
-                <button class="challenge-btn" onclick="copyChallengeLink()">⚔️ Meydan Oku</button>
+            <div class="btn-col">
+                <button id="rematch-btn" class="menu-btn primary" onclick="requestRematch()">🔄 Rövanş Oyna</button>
+                <button class="menu-btn invite" onclick="shareChallengeToSocial()">📣 Sosyal Medyada Paylaş</button>
+                <button class="menu-btn" onclick="openMenu()">🏠 Ana Menü</button>
             </div>
-
-            <div class="share-feedback" id="share-feedback"></div>
-
-            <button class="lb-open-btn" onclick="playSfx('ui_primary'); openLeaderboard()">🏆 Liderlik Tablosu</button>
-            <button class="rematch-btn" id="rematch-btn" onclick="requestRematch()">🔄 Rövanş Oyna</button>
-            <button class="secondary-btn" onclick="playSfx('ui_back'); exitToMainMenu()">🏠 Ana Menüye Dön</button>
+            <div id="share-feedback" style="font-size:12px;font-weight:700;color:#34d399;word-break:break-all;"></div>
         </div>
     </div>
 </div>
 
 <script>
-let deferredPrompt = null;
-const PWA_STORAGE_KEY = 'stick_blast_pwa_installed_v1';
-const STREAK_STORAGE_KEY = 'stick_blast_win_streak_v1';
+const STREAK_STORAGE_KEY = 'stick_blast_streak_v1';
 const MAX_STAGE_KEY = 'stick_blast_max_stage_v1';
 const RECONNECT_KEY = 'stick_blast_reconnect_v1';
-const PLAYER_ID_KEY = 'stick_blast_player_id_v1';
-const RECOVERY_CODE_KEY = 'stick_blast_recovery_code_v1';
 
-function ensurePlayerIdentity() {
-    let pid = localStorage.getItem(PLAYER_ID_KEY);
-    if (!pid) {
-        pid = 'ply_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
-        localStorage.setItem(PLAYER_ID_KEY, pid);
-    }
-    let code = localStorage.getItem(RECOVERY_CODE_KEY);
-    if (!code) {
-        const part1 = Math.floor(1000 + Math.random() * 9000);
-        const part2 = Math.random().toString(36).slice(2, 6).toUpperCase();
-        code = 'SB-' + part1 + '-' + part2;
-        localStorage.setItem(RECOVERY_CODE_KEY, code);
-    }
-    return { playerId: pid, recoveryCode: code };
-}
-
-const myIdentity = ensurePlayerIdentity();
-
-let winStreak = Number(localStorage.getItem(STREAK_STORAGE_KEY) || '0');
-let maxClearedStage = Math.max(0, Math.min(50, Number(localStorage.getItem(MAX_STAGE_KEY) || '0')));
+let winStreak = Number(localStorage.getItem(STREAK_STORAGE_KEY) || 0);
+let maxClearedStage = Number(localStorage.getItem(MAX_STAGE_KEY) || 0);
 let currentCampaignStage = 1;
-let activeLeaderboardTab = 'vs';
 let activeInviteRoomCode = '';
-
-let lastMatchSummary = {
-    winnerName: '',
-    winnerId: 'p1',
-    remainingHp: 0,
-    critCount: 0,
-    streak: 0
-};
-let critCounterByPlayer = { p1: 0, p2: 0 };
+let myLobbyReady = false;
 let rematchRequestedByMe = false;
 let searchTimerInterval = null;
 let searchElapsedSec = 0;
-let myLobbyReady = false;
-let danceLobbyAnimId = null;
-let danceLobbyStart = 0;
 let vsCountdownInterval = null;
+let critCounterByPlayer = { p1: 0, p2: 0 };
+let lastMatchSummary = { winnerName: '', winnerId: 'p1', remainingHp: 0, critCount: 0, streak: 1 };
 
-const MONSTER_ARCHETYPES = [
-    { key: 'scout', title: 'Gölge İzcisi', color: '#34d399', glow: 'rgba(52, 211, 153, 0.55)', ammo: 'normal' },
-    { key: 'golem', title: 'Kaya Golemi', color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.55)', ammo: 'digger' },
-    { key: 'frost', title: 'Buz Muhafızı', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.6)', ammo: 'ice' },
-    { key: 'plasma', title: 'Plazma Avcısı', color: '#fb7185', glow: 'rgba(251, 113, 133, 0.6)', ammo: 'normal' },
-    { key: 'cyber', title: 'Siber Topçu', color: '#c084fc', glow: 'rgba(192, 132, 252, 0.6)', ammo: 'digger' }
-];
+const myIdentity = {
+    playerId: localStorage.getItem('stick_player_id') || ('pl_' + Math.random().toString(36).slice(2, 10)),
+    recoveryCode: localStorage.getItem('stick_recovery_code') || Math.random().toString(36).slice(2, 8).toUpperCase()
+};
+localStorage.setItem('stick_player_id', myIdentity.playerId);
+localStorage.setItem('stick_recovery_code', myIdentity.recoveryCode);
 
-function getCampaignStageConfig(stageNum) {
-    const s = Math.max(1, Math.min(50, Math.floor(stageNum)));
-    const themeOrder = ['cyber', 'desert', 'glacier'];
-    const theme = themeOrder[(s - 1) % themeOrder.length];
-    const isBoss = s % 10 === 0;
-    const arch = MONSTER_ARCHETYPES[(s * 3 + Math.floor(s / 5)) % MONSTER_ARCHETYPES.length];
-
-    const seed1 = Number((((s * 1.37) % (Math.PI * 2))).toFixed(4));
-    const seed2 = Number((((s * 2.71 + 0.9) % (Math.PI * 2))).toFixed(4));
-    const maxWind = Math.min(8, 2 + Math.floor(s / 8));
-    const initialWind = ((s * 5) % (maxWind * 2 + 1)) - maxWind;
-
-    const monsterHp = isBoss ? (140 + s * 2) : (85 + Math.floor(s * 1.8));
-    const damageMult = Number((0.78 + s * 0.014 + (isBoss ? 0.16 : 0)).toFixed(2));
-    const accuracySpread = Math.max(0.8, Number((11.5 - s * 0.21).toFixed(2)));
-    const monsterName = isBoss
-        ? '👑 BOSS ' + arch.title.toUpperCase() + ' (B' + s + ')'
-        : arch.title + ' (B' + s + ')';
-
-    return {
-        stage: s,
-        theme,
-        isBoss,
-        archetype: arch.key,
-        monsterName,
-        monsterColor: isBoss ? '#fbbf24' : arch.color,
-        monsterGlow: isBoss ? 'rgba(251, 191, 36, 0.7)' : arch.glow,
-        preferredAmmo: arch.ammo,
-        seed1,
-        seed2,
-        maxWind,
-        initialWind,
-        monsterHp,
-        damageMult,
-        accuracySpread
-    };
+function generateInviteCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = '';
+    for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
 }
 
-function drawDancingStickman(ctx, x, y, phase, color, scale = 1) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-
-    const hop = Math.abs(Math.sin(phase)) * 8;
-    const sway = Math.cos(phase * 0.5) * 4.5;
-    const hipY = -20 - hop;
-    const shoulderY = -41 - hop;
-    const headY = -52 - hop;
-
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-    ctx.beginPath();
-    ctx.ellipse(0, 2, 13 - hop * 0.3, 3.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = '#020617';
-    ctx.lineWidth = 6.5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(sway, shoulderY);
-    ctx.lineTo(0, hipY);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(-10 - Math.sin(phase) * 7, 0);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(10 + Math.sin(phase) * 7, 0);
-    ctx.moveTo(sway, shoulderY + 3);
-    ctx.lineTo(-15, shoulderY - 6 + Math.sin(phase) * 13);
-    ctx.moveTo(sway, shoulderY + 3);
-    ctx.lineTo(15, shoulderY - 6 + Math.cos(phase) * 13);
-    ctx.stroke();
-
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(sway, shoulderY);
-    ctx.lineTo(0, hipY);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(-10 - Math.sin(phase) * 7, 0);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(10 + Math.sin(phase) * 7, 0);
-    ctx.moveTo(sway, shoulderY + 3);
-    ctx.lineTo(-15, shoulderY - 6 + Math.sin(phase) * 13);
-    ctx.moveTo(sway, shoulderY + 3);
-    ctx.lineTo(15, shoulderY - 6 + Math.cos(phase) * 13);
-    ctx.stroke();
-
-    ctx.fillStyle = '#090d16';
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(sway * 1.1, headY, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.restore();
-}
-
-function renderDanceLobbyLoop(now) {
-    const dCanvas = document.getElementById('dance-lobby-canvas');
-    if (!dCanvas || document.getElementById('dance-lobby-panel').style.display === 'none') {
-        danceLobbyAnimId = null;
-        return;
-    }
-    const dctx = dCanvas.getContext('2d');
-    const t = (now - danceLobbyStart) / 175;
-    const w = dCanvas.width;
-    const h = dCanvas.height;
-
-    dctx.clearRect(0, 0, w, h);
-
-    const spot = dctx.createRadialGradient(w * 0.5, 14, 6, w * 0.5, 55, 130);
-    spot.addColorStop(0, 'rgba(251, 191, 36, 0.2)');
-    spot.addColorStop(1, 'rgba(15, 23, 42, 0)');
-    dctx.fillStyle = spot;
-    dctx.fillRect(0, 0, w, h);
-
-    dctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-    dctx.lineWidth = 2;
-    dctx.beginPath();
-    dctx.moveTo(16, h - 14);
-    dctx.lineTo(w - 16, h - 14);
-    dctx.stroke();
-
-    drawDancingStickman(dctx, w * 0.26, h - 16, t, '#38bdf8', 0.95);
-    drawDancingStickman(dctx, w * 0.5, h - 16, t + 1.15, '#fbbf24', 1.08);
-    drawDancingStickman(dctx, w * 0.74, h - 16, t + 2.3, '#fb7185', 0.95);
-
-    dctx.fillStyle = '#fde68a';
-    dctx.font = 'bold 14px sans-serif';
-    const p1 = (t * 7) % 24;
-    const p2 = ((t + 2.1) * 7) % 24;
-    dctx.globalAlpha = Math.max(0, 1 - p1 / 24);
-    dctx.fillText('♪', w * 0.38 + Math.sin(t) * 5, 34 - p1);
-    dctx.globalAlpha = Math.max(0, 1 - p2 / 24);
-    dctx.fillText('♫', w * 0.62 + Math.cos(t) * 5, 38 - p2);
-    dctx.globalAlpha = 1;
-
-    danceLobbyAnimId = requestAnimationFrame(renderDanceLobbyLoop);
-}
-
-function showDanceLobby(mode, code = '') {
-    initAudio();
-    const panel = document.getElementById('dance-lobby-panel');
-    const inviteCard = document.getElementById('invite-share-card');
-    const botBox = document.getElementById('bot-warmup-box');
-    const titleEl = document.getElementById('dance-lobby-title');
-
-    panel.style.display = 'flex';
-    botBox.style.display = 'none';
-
-    if (mode === 'invite') {
-        activeInviteRoomCode = code;
-        titleEl.innerText = '🎵 Arkadaşın Odada Bekleniyor...';
-        inviteCard.style.display = 'flex';
-        document.getElementById('invite-room-code-text').innerText = code;
-    } else {
-        activeInviteRoomCode = '';
-        titleEl.innerText = '🎵 Rakip Aranıyor...';
-        inviteCard.style.display = 'none';
-    }
-
-    danceLobbyStart = performance.now();
-    if (danceLobbyAnimId) cancelAnimationFrame(danceLobbyAnimId);
-    danceLobbyAnimId = requestAnimationFrame(renderDanceLobbyLoop);
-    if (soundEnabled && musicEnabled) startBattleMusic();
-}
-
-function hideDanceLobby() {
-    const panel = document.getElementById('dance-lobby-panel');
-    if (panel) panel.style.display = 'none';
-    if (danceLobbyAnimId) {
-        cancelAnimationFrame(danceLobbyAnimId);
-        danceLobbyAnimId = null;
-    }
+function buildChallengeUrl(roomCode = '') {
+    const base = window.location.origin + window.location.pathname;
+    const params = new URLSearchParams();
+    const codeToUse = (roomCode || activeInviteRoomCode || '').trim().toUpperCase();
+    if (codeToUse) params.set('room', codeToUse);
+    params.set('challenge', getNickname());
+    params.set('streak', String(Math.max(1, lastMatchSummary.streak || winStreak || 1)));
+    return base + '?' + params.toString();
 }
 
 function getInviteUrl() {
-    return window.location.origin + window.location.pathname + '?room=' + encodeURIComponent(activeInviteRoomCode);
+    const base = window.location.origin + window.location.pathname;
+    const code = (activeInviteRoomCode || '').trim().toUpperCase();
+    return code ? (base + '?room=' + encodeURIComponent(code)) : base;
 }
 
-async function copyInviteRoomLink() {
-    playSfx('ui_invite');
-    const url = getInviteUrl();
-    const msg = 'Oda Kodu: ' + activeInviteRoomCode + ' • Link: ' + url;
-    try {
-        if (navigator.clipboard) await navigator.clipboard.writeText(msg);
-        document.getElementById('status-msg').innerText = 'Oda kodu (' + activeInviteRoomCode + ') ve link kopyalandı!';
-    } catch {
-        document.getElementById('status-msg').innerText = msg;
+function syncInstallButtonVisibility() {}
+function hideDanceLobby() {
+    const w = document.getElementById('bot-warmup-box');
+    if (w) w.style.display = 'none';
+}
+function showDanceLobby(mode, code = '') {
+    if (code) activeInviteRoomCode = String(code).toUpperCase();
+    document.getElementById('main-buttons').style.display = 'none';
+    document.getElementById('cancel-wait-btn').style.display = 'block';
+    if (mode === 'invite' && activeInviteRoomCode) {
+        document.getElementById('status-msg').innerText =
+            'Oda Kodu: ' + activeInviteRoomCode + ' • Davet linki kopyalandı: ' + getInviteUrl();
     }
 }
-
-async function shareInviteRoom() {
-    playSfx('ui_invite');
-    const url = getInviteUrl();
-    const text = "STICK BLAST'ta kapışalım! Oda Kodu: " + activeInviteRoomCode + ' — Hemen katıl: ' + url;
-    if (navigator.share) {
-        try {
-            await navigator.share({ title: 'STICK BLAST Daveti', text, url });
-            return;
-        } catch {}
-    }
-    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+function toggleQuickMenu() {}
+function syncCampaignStageProgress(stageNum) {
+    fetch('/api/stage-progress', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            playerId: myIdentity.playerId,
+            nickname: getNickname(),
+            recoveryCode: myIdentity.recoveryCode,
+            clearedStage: stageNum
+        })
+    }).catch(() => {});
 }
-
-function joinByCodeInput() {
-    const inp = document.getElementById('join-code-input');
-    const code = (inp.value || '').trim().toUpperCase();
-    if (code.length < 4) {
-        document.getElementById('status-msg').innerText = 'Geçerli bir oda kodu gir (ör: A7K9M).';
-        return;
-    }
-    joinInvitedRoom(code);
-}
-
-function acceptBotWarmup() {
-    playSfx('ui_mode');
-    stopSearchTimer();
-    hideDanceLobby();
-    hideReadyLobby();
-    if (socket) {
-        socket.send(JSON.stringify({ type: 'cancel_search' }));
-        socket.close();
-        socket = null;
-    }
-    document.getElementById('cancel-wait-btn').style.display = 'none';
+function startCampaignStage(stageNum) {
+    currentCampaignStage = stageNum;
     startOffline('bot');
 }
-
-function startVsCountdown(p1Name, p2Name, onDone) {
-    if (vsCountdownInterval) {
-        clearInterval(vsCountdownInterval);
-        vsCountdownInterval = null;
-    }
+function startVsCountdown(n1, n2, doneCb) {
     const overlay = document.getElementById('vs-countdown-overlay');
-    const banner = document.getElementById('vs-countdown-banner');
-    const digit = document.getElementById('vs-countdown-digit');
-
-    banner.innerText = p1Name + '  ⚔️  ' + p2Name;
+    if (vsCountdownInterval) clearInterval(vsCountdownInterval);
+    let count = 3;
     overlay.style.display = 'flex';
-    let step = 3;
-    digit.innerText = String(step);
-    playSfx('angle_tick');
-
+    overlay.innerText = n1 + ' vs ' + n2 + ' • ' + count;
     vsCountdownInterval = setInterval(() => {
-        step--;
-        if (step > 0) {
-            digit.innerText = String(step);
-            playSfx('angle_tick');
-        } else if (step === 0) {
-            digit.innerText = 'BAŞLA!';
-            playSfx('turn_start');
+        count -= 1;
+        if (count > 0) {
+            overlay.innerText = String(count);
         } else {
             clearInterval(vsCountdownInterval);
             vsCountdownInterval = null;
             overlay.style.display = 'none';
-            if (typeof onDone === 'function') onDone();
+            if (typeof doneCb === 'function') doneCb();
         }
-    }, 620);
+    }, 650);
 }
 
-function toggleInfoTooltip(e) {
-    if (e) e.stopPropagation();
-    const wrap = document.getElementById('recovery-info-wrap');
-    if (wrap) wrap.classList.toggle('open');
-}
-
-document.addEventListener('click', (e) => {
-    const wrap = document.getElementById('recovery-info-wrap');
-    if (wrap && !wrap.contains(e.target)) {
-        wrap.classList.remove('open');
-    }
-});
-
-function isStandaloneMode() {
-    return window.matchMedia('(display-mode: standalone)').matches ||
-        window.navigator.standalone === true ||
-        localStorage.getItem(PWA_STORAGE_KEY) === 'true';
-}
-
-function syncInstallButtonVisibility() {
-    const btn = document.getElementById('pwa-install-btn');
-    if (!btn) return;
-    if (isStandaloneMode()) {
-        btn.style.display = 'none';
-        return;
-    }
-    btn.style.display = deferredPrompt ? 'flex' : 'none';
-}
-
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-    });
-}
-
-window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
-    syncInstallButtonVisibility();
-});
-
-window.addEventListener('appinstalled', () => {
-    localStorage.setItem(PWA_STORAGE_KEY, 'true');
-    deferredPrompt = null;
-    syncInstallButtonVisibility();
-});
-
-async function triggerInstallPrompt() {
-    playSfx('ui_invite');
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const choice = await deferredPrompt.userChoice;
-    if (choice && choice.outcome === 'accepted') {
-        localStorage.setItem(PWA_STORAGE_KEY, 'true');
-    }
-    deferredPrompt = null;
-    syncInstallButtonVisibility();
-}
-
-function toggleQuickMenu(show) {
-    const qm = document.getElementById('quick-menu-modal');
-    if (!qm) return;
-    qm.style.display = show ? 'flex' : 'none';
-}
-
-function exitToMainMenu() {
-    toggleQuickMenu(false);
-    openMenu();
-}
-
-function openStageSelect() {
-    const grid = document.getElementById('stage-grid-container');
-    const summary = document.getElementById('stage-progress-summary');
-    const nextBtn = document.getElementById('play-next-stage-btn');
-    const nextStage = Math.min(50, maxClearedStage + 1);
-
-    summary.innerText = 'Geçilen Bölüm: ' + maxClearedStage + ' / 50 • Sıradaki: Bölüm ' + nextStage;
-    nextBtn.innerText = maxClearedStage >= 50 ? '🏆 50. Bölümü Tekrar Oyna' : '▶ Bölüm ' + nextStage + ' Başlat';
-
-    let html = '';
-    for (let s = 1; s <= 50; s++) {
-        const cleared = s <= maxClearedStage;
-        const unlocked = s <= maxClearedStage + 1;
-        const isCurrent = s === nextStage;
-        const isBoss = s % 10 === 0;
-        const cls = ['stage-tile'];
-        if (cleared) cls.push('cleared');
-        if (isCurrent) cls.push('current');
-        if (isBoss) cls.push('boss');
-        if (!unlocked) cls.push('locked');
-
-        const badge = isBoss ? '👑' : (cleared ? '✅' : (unlocked ? '⚔️' : '🔒'));
-        html += '<button type="button" class="' + cls.join(' ') + '" onclick="startCampaignStage(' + s + ')"><span>' + badge + '</span><span>B' + s + '</span></button>';
-    }
-    grid.innerHTML = html;
-    document.getElementById('stage-select-modal').style.display = 'flex';
-}
-
-function closeStageSelect() {
-    document.getElementById('stage-select-modal').style.display = 'none';
-}
-
-function startNextUnlockedStage() {
-    const nextStage = Math.min(50, maxClearedStage + 1);
-    startCampaignStage(nextStage);
-}
-
-function startCampaignStage(stageNum) {
-    playSfx('ui_primary');
-    closeStageSelect();
-    hideDanceLobby();
-    hideReadyLobby();
-    gameMode = 'campaign';
-    currentCampaignStage = Math.max(1, Math.min(50, stageNum));
-    const cfg = getCampaignStageConfig(currentCampaignStage);
-    const myName = getNickname();
-
-    document.getElementById('conn-badge').innerText = 'BÖLÜM ' + cfg.stage + '/50';
-    document.getElementById('menu-modal').style.display = 'none';
-    setupMatch(cfg.theme, cfg.seed1, cfg.seed2, cfg.initialWind, myName, cfg.monsterName, cfg);
-}
-
-function switchLeaderboardTab(tab) {
-    activeLeaderboardTab = tab === 'campaign' ? 'campaign' : 'vs';
-    document.getElementById('lb-tab-vs').classList.toggle('active', activeLeaderboardTab === 'vs');
-    document.getElementById('lb-tab-campaign').classList.toggle('active', activeLeaderboardTab === 'campaign');
-    fetchLeaderboard();
-}
-
-function openLeaderboard(defaultTab = null) {
-    if (defaultTab) {
-        activeLeaderboardTab = defaultTab === 'campaign' ? 'campaign' : 'vs';
-    } else if (gameMode === 'campaign') {
-        activeLeaderboardTab = 'campaign';
-    }
-    document.getElementById('lb-tab-vs').classList.toggle('active', activeLeaderboardTab === 'vs');
-    document.getElementById('lb-tab-campaign').classList.toggle('active', activeLeaderboardTab === 'campaign');
-    document.getElementById('my-recovery-code').innerText = myIdentity.recoveryCode;
-    document.getElementById('recovery-feedback').innerText = '';
-    document.getElementById('leaderboard-modal').style.display = 'flex';
-    fetchLeaderboard();
-}
-
-function closeLeaderboard() {
-    const wrap = document.getElementById('recovery-info-wrap');
-    if (wrap) wrap.classList.remove('open');
-    document.getElementById('leaderboard-modal').style.display = 'none';
-}
-
-async function fetchLeaderboard() {
-    const listEl = document.getElementById('lb-list-container');
-    const bannerEl = document.getElementById('lb-my-rank-banner');
-    listEl.innerHTML = '<div style="font-size:11px; color:#94a3b8; text-align:center; padding:12px;">Yükleniyor...</div>';
-
-    try {
-        const res = await fetch('./api/leaderboard?playerId=' + encodeURIComponent(myIdentity.playerId) + '&mode=' + encodeURIComponent(activeLeaderboardTab));
-        const data = await res.json();
-        const rows = Array.isArray(data.top) ? data.top : [];
-
-        if (activeLeaderboardTab === 'campaign') {
-            if (data.me && data.me.rank) {
-                bannerEl.innerText = 'Senin Sıran: #' + data.me.rank + ' • Bölüm ' + data.me.max_stage + '/50 • ' + data.me.wins + ' Galibiyet';
-            } else {
-                bannerEl.innerText = 'Yerel İlerlemen: ' + maxClearedStage + '/50 • İlk bölüm zaferinle tabloya gir!';
-            }
-        } else {
-            if (data.me && data.me.rank) {
-                bannerEl.innerText = 'Senin Sıran: #' + data.me.rank + ' • ' + data.me.wins + ' Galibiyet • En İyi Seri 🔥 ' + data.me.best_streak;
-            } else {
-                bannerEl.innerText = 'İlk online galibiyetinle tabloya gir!';
-            }
-        }
-
-        if (rows.length === 0) {
-            listEl.innerHTML = '<div style="font-size:11px; color:#94a3b8; text-align:center; padding:12px;">Henüz kayıt yok. İlk zaferi sen al!</div>';
-            return;
-        }
-
-        listEl.innerHTML = rows.map((item, idx) => {
-            const isMe = item.player_id === myIdentity.playerId;
-            const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : '#' + (idx + 1)));
-            const metricsHtml = activeLeaderboardTab === 'campaign'
-                ? '<span style="color:#c084fc;">B' + (item.max_stage || 0) + '/50</span><span style="color:#34d399;">' + item.wins + 'G</span>'
-                : '<span style="color:#34d399;">' + item.wins + 'G</span><span style="color:#fbbf24;">🔥' + item.best_streak + '</span>';
-            return (
-                '<div class="lb-row ' + (isMe ? 'me' : '') + '">' +
-                    '<span class="lb-rank">' + medal + '</span>' +
-                    '<span class="lb-name">' + escapeHtml(item.nickname) + (isMe ? ' (Sen)' : '') + '</span>' +
-                    '<span class="lb-metrics">' + metricsHtml + '</span>' +
-                '</div>'
-            );
-        }).join('');
-    } catch {
-        bannerEl.innerText = 'Liderlik tablosuna şu an ulaşılamıyor.';
-        listEl.innerHTML = '';
-    }
-}
-
-async function syncCampaignStageProgress(clearedStage) {
-    try {
-        await fetch('./api/stage-progress', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                playerId: myIdentity.playerId,
-                nickname: getNickname(),
-                recoveryCode: myIdentity.recoveryCode,
-                clearedStage
-            })
-        });
-    } catch {}
-}
-
-function escapeHtml(str) {
-    return String(str || '').replace(/[&<>"']/g, (m) => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[m]));
-}
-
-async function copyMyRecoveryCode() {
-    playSfx('ui_invite');
-    const fb = document.getElementById('recovery-feedback');
-    try {
-        if (navigator.clipboard) await navigator.clipboard.writeText(myIdentity.recoveryCode);
-        fb.style.color = '#34d399';
-        fb.innerText = 'Kurtarma kodun kopyalandı: ' + myIdentity.recoveryCode;
-    } catch {
-        fb.innerText = myIdentity.recoveryCode;
-    }
-}
-
-async function recoverAccountByCode() {
-    playSfx('ui_primary');
-    const input = document.getElementById('recovery-code-input');
-    const fb = document.getElementById('recovery-feedback');
-    const code = (input.value || '').trim().toUpperCase();
-    if (!code) {
-        fb.style.color = '#fb7185';
-        fb.innerText = 'Lütfen geçerli bir kurtarma kodu gir.';
-        return;
-    }
-
-    try {
-        const res = await fetch('./api/recover', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ recoveryCode: code })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.account) {
-            fb.style.color = '#fb7185';
-            fb.innerText = data.error || 'Kod bulunamadı.';
-            return;
-        }
-
-        localStorage.setItem(PLAYER_ID_KEY, data.account.player_id);
-        localStorage.setItem(RECOVERY_CODE_KEY, data.account.recovery_code);
-        localStorage.setItem('stick_nick', data.account.nickname);
-        localStorage.setItem(STREAK_STORAGE_KEY, String(data.account.best_streak || 0));
-        if (typeof data.account.max_stage === 'number') {
-            maxClearedStage = Math.max(maxClearedStage, Math.min(50, data.account.max_stage));
-            localStorage.setItem(MAX_STAGE_KEY, String(maxClearedStage));
-        }
-
-        myIdentity.playerId = data.account.player_id;
-        myIdentity.recoveryCode = data.account.recovery_code;
-        winStreak = Number(data.account.best_streak || 0);
-
-        document.getElementById('nick-input').value = data.account.nickname;
-        document.getElementById('my-recovery-code').innerText = myIdentity.recoveryCode;
-        input.value = '';
-        fb.style.color = '#34d399';
-        fb.innerText = 'Hesap yüklendi: ' + data.account.nickname + ' (' + data.account.wins + 'G • B' + maxClearedStage + '/50)';
-
-        if (gameMode === 'online' && socket && socket.readyState === WebSocket.OPEN) {
-            sendNet({
-                type: 'update_profile',
-                name: data.account.nickname,
-                playerId: myIdentity.playerId,
-                recoveryCode: myIdentity.recoveryCode
-            });
-        }
-        fetchLeaderboard();
-    } catch {
-        fb.style.color = '#fb7185';
-        fb.innerText = 'Bağlantı hatası oluştu.';
-    }
-}
-
-function buildChallengeUrl() {
-    const base = window.location.origin + window.location.pathname;
-    const challenger = encodeURIComponent(lastMatchSummary.winnerName || getNickname());
-    const streakParam = encodeURIComponent(String(lastMatchSummary.streak || 1));
-    return base + '?challenge=' + challenger + '&streak=' + streakParam;
-}
-
-function buildShareCaption() {
-    const name = lastMatchSummary.winnerName || 'Ben';
-    const hp = lastMatchSummary.remainingHp;
-    const crits = lastMatchSummary.critCount;
-    const streak = lastMatchSummary.streak;
-    const link = buildChallengeUrl();
-    return name + " STICK BLAST'ta " + hp + ' canla ve ' + crits + ' kritik vuruşla maçı aldı! (Seri: ' + streak + ') Kazandım, gel sen de oyna ve beni yenmeye çalış! 🔥🎯 ' + link;
-}
-
-async function createShareCardBlob() {
-    const cardCanvas = document.createElement('canvas');
-    cardCanvas.width = 1200;
-    cardCanvas.height = 680;
-    const cctx = cardCanvas.getContext('2d');
-
-    cctx.drawImage(canvas, 0, 0, 1200, 680);
-    cctx.fillStyle = 'rgba(6, 10, 19, 0.56)';
-    cctx.fillRect(0, 0, 1200, 680);
-
-    cctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-    cctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
-    cctx.lineWidth = 3;
-    cctx.beginPath();
-    cctx.roundRect(140, 115, 920, 440, 28);
-    cctx.fill();
-    cctx.stroke();
-
-    cctx.textAlign = 'center';
-    cctx.font = '900 22px Inter, sans-serif';
-    cctx.fillStyle = '#fbbf24';
-    cctx.fillText('STICK BLAST • MEYDAN OKUMA KARTI', 600, 168);
-
-    cctx.font = '900 52px Inter, sans-serif';
-    cctx.fillStyle = '#ffffff';
-    cctx.fillText(lastMatchSummary.winnerName + ' KAZANDI!', 600, 235);
-
-    cctx.font = '700 24px Inter, sans-serif';
-    cctx.fillStyle = '#e2e8f0';
-    cctx.fillText('Rüzgarı okudum, açıyı vurdum, zaferi aldım. Sıra sende!', 600, 282);
-
-    const boxes = [
-        { label: 'KALAN CAN', val: lastMatchSummary.remainingHp + ' HP', color: '#34d399' },
-        { label: 'KRİTİK VURUŞ', val: String(lastMatchSummary.critCount), color: '#fb7185' },
-        { label: 'SERİ', val: '🔥 ' + lastMatchSummary.streak, color: '#fbbf24' }
-    ];
-    boxes.forEach((b, idx) => {
-        const bx = 215 + idx * 270;
-        const by = 320;
-        cctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
-        cctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-        cctx.lineWidth = 2;
-        cctx.beginPath();
-        cctx.roundRect(bx, by, 230, 115, 16);
-        cctx.fill();
-        cctx.stroke();
-
-        cctx.font = '800 15px Inter, sans-serif';
-        cctx.fillStyle = '#94a3b8';
-        cctx.fillText(b.label, bx + 115, by + 36);
-
-        cctx.font = '900 32px Inter, sans-serif';
-        cctx.fillStyle = b.color;
-        cctx.fillText(b.val, bx + 115, by + 84);
-    });
-
-    cctx.font = '800 20px Inter, sans-serif';
-    cctx.fillStyle = '#38bdf8';
-    cctx.fillText('Gel sen de oyna: ' + buildChallengeUrl(), 600, 505);
-
-    return new Promise((resolve) => {
-        cardCanvas.toBlob((blob) => resolve(blob), 'image/png');
-    });
-}
-
-async function shareVictoryCard() {
+async function shareChallengeToSocial() {
     playSfx('ui_invite');
     const feedback = document.getElementById('share-feedback');
-    const text = buildShareCaption();
-    const url = buildChallengeUrl();
+    const challengeUrl = buildChallengeUrl();
+    const streakVal = Math.max(1, lastMatchSummary.streak || winStreak || 1);
+    const challengeMsg = 'STICK BLAST arenasında ' + streakVal + ' seri 🔥 yakaladım! Gel kapışalım: ' + challengeUrl;
 
     try {
-        const blob = await createShareCardBlob();
-        const file = blob ? new File([blob], 'stick-blast-zafer.png', { type: 'image/png' }) : null;
-
-        if (navigator.share && file && navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({ title: 'STICK BLAST Zaferi!', text, url, files: [file] });
-            feedback.innerText = 'Paylaşım penceresi açıldı!';
-            return;
-        }
         if (navigator.share) {
-            await navigator.share({ title: 'STICK BLAST Zaferi!', text, url });
-            feedback.innerText = 'Paylaşım bağlantısı gönderildi!';
+            await navigator.share({
+                title: 'STICK BLAST Meydan Okuma',
+                text: 'STICK BLAST arenasında ' + streakVal + ' seri 🔥 yakaladım! Gel kapışalım:',
+                url: challengeUrl
+            });
+            feedback.innerText = 'Paylaşım penceresi açıldı! Link: ' + challengeUrl;
             return;
         }
-        if (blob) {
-            const dlUrl = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = dlUrl;
-            a.download = 'stick-blast-zafer.png';
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
-        }
-        if (navigator.clipboard) await navigator.clipboard.writeText(text);
-        feedback.innerText = 'Görsel indirildi ve paylaşım metni kopyalandı!';
-    } catch {
-        if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
-        feedback.innerText = 'Paylaşım metni ve link panoya kopyalandı!';
+    } catch (err) {
+        if (err && err.name === 'AbortError') return;
     }
-}
 
-async function copyChallengeLink() {
-    playSfx('ui_invite');
-    const feedback = document.getElementById('share-feedback');
-    const challengeMsg = lastMatchSummary.winnerName + ' seni STICK BLAST düellosuna davet ediyor! Serisi: ' + lastMatchSummary.streak + ' 🔥 ' + buildChallengeUrl();
     try {
         if (navigator.clipboard) await navigator.clipboard.writeText(challengeMsg);
-        feedback.innerText = 'Meydan okuma linki kopyalandı! Arkadaşına yapıştır.';
+        feedback.innerText = 'Paylaşım metni kopyalandı: ' + challengeMsg;
     } catch {
-        feedback.innerText = buildChallengeUrl();
+        feedback.innerText = challengeUrl;
     }
 }
 
@@ -2642,46 +893,52 @@ const POWER_TO_SPEED = 0.27;
 
 const THEMES = {
     cyber: {
-        skyTop: '#060a14',
-        skyMid: '#0f1c3f',
-        skyBot: '#1d356b',
-        ridgeFar: '#0b1530',
-        ridgeNear: '#13244b',
-        groundTop: '#24344d',
-        groundMid: '#152033',
-        groundBot: '#090f1d',
+        skyTop: '#040814',
+        skyMid: '#0b193c',
+        skyBot: '#19356e',
+        horizonGlow: 'rgba(56, 189, 248, 0.24)',
+        ridgeFar: '#081229',
+        ridgeNear: '#0f2147',
+        groundTop: '#1e3a5f',
+        groundMid: '#12223d',
+        groundBot: '#070d1a',
         crust: '#38bdf8',
-        crustGlow: 'rgba(56, 189, 248, 0.7)',
-        strata: 'rgba(56, 189, 248, 0.14)',
-        particle: 'rgba(56, 189, 248, 0.55)'
+        crustGlow: 'rgba(56, 189, 248, 0.78)',
+        strata: 'rgba(56, 189, 248, 0.16)',
+        particle: 'rgba(125, 211, 252, 0.65)',
+        artMode: 'cyber'
     },
     desert: {
-        skyTop: '#160b14',
-        skyMid: '#3b1528',
-        skyBot: '#6b2737',
-        ridgeFar: '#27101d',
-        ridgeNear: '#471b2b',
-        groundTop: '#92400e',
-        groundMid: '#682c0b',
-        groundBot: '#381504',
+        skyTop: '#150814',
+        skyMid: '#3a1226',
+        skyBot: '#7c2d12',
+        horizonGlow: 'rgba(251, 191, 36, 0.25)',
+        ridgeFar: '#240c1a',
+        ridgeNear: '#451626',
+        groundTop: '#b45309',
+        groundMid: '#78350f',
+        groundBot: '#3b1405',
         crust: '#fbbf24',
-        crustGlow: 'rgba(251, 191, 36, 0.7)',
-        strata: 'rgba(251, 191, 36, 0.15)',
-        particle: 'rgba(251, 191, 36, 0.55)'
+        crustGlow: 'rgba(251, 191, 36, 0.78)',
+        strata: 'rgba(253, 224, 71, 0.16)',
+        particle: 'rgba(253, 224, 71, 0.6)',
+        artMode: 'desert'
     },
     glacier: {
-        skyTop: '#051422',
-        skyMid: '#0f3952',
-        skyBot: '#1c6382',
-        ridgeFar: '#0a273b',
-        ridgeNear: '#144461',
-        groundTop: '#e0f2fe',
-        groundMid: '#38bdf8',
-        groundBot: '#0c4a6e',
+        skyTop: '#041220',
+        skyMid: '#0c354f',
+        skyBot: '#1b6485',
+        horizonGlow: 'rgba(224, 242, 254, 0.26)',
+        ridgeFar: '#082236',
+        ridgeNear: '#123e5c',
+        groundTop: '#bae6fd',
+        groundMid: '#0284c7',
+        groundBot: '#082f49',
         crust: '#ffffff',
-        crustGlow: 'rgba(224, 242, 254, 0.85)',
-        strata: 'rgba(255, 255, 255, 0.22)',
-        particle: 'rgba(255, 255, 255, 0.72)'
+        crustGlow: 'rgba(224, 242, 254, 0.88)',
+        strata: 'rgba(224, 242, 254, 0.24)',
+        particle: 'rgba(255, 255, 255, 0.78)',
+        artMode: 'glacier'
     }
 };
 let currentThemeKey = 'cyber';
@@ -3273,11 +1530,24 @@ function playExplosionSound(isDigger = false) {
     noise.start();
 }
 
-const ambientParticles = Array.from({ length: 42 }, () => ({
+const ambientParticles = Array.from({ length: 48 }, () => ({
     x: Math.random() * W,
     y: Math.random() * H,
-    r: Math.random() * 2.4 + 0.9,
+    r: Math.random() * 2.5 + 0.9,
     speedY: Math.random() * 0.8 + 0.3
+}));
+
+const skyStars = Array.from({ length: 55 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * (H * 0.42),
+    r: Math.random() * 1.6 + 0.5,
+    twinkleOffset: Math.random() * Math.PI * 2
+}));
+
+const groundSpeckles = Array.from({ length: 170 }, () => ({
+    nx: Math.random(),
+    ny: Math.random(),
+    r: Math.random() * 3.2 + 1.2
 }));
 
 let terrain = [];
@@ -3369,6 +1639,72 @@ function isHiddenFromMe(unit) {
     return false;
 }
 
+function drawUnderfootHpBar(unit, footY) {
+    if (!unit || unit.hp <= 0 || isHiddenFromMe(unit)) return;
+    const maxHp = Math.max(1, unit.maxHp || 100);
+    const clampedHp = Math.max(0, Math.min(maxHp, unit.hp));
+    const ratio = clampedHp / maxHp;
+
+    const barW = unit.isBoss ? 76 : 58;
+    const barH = 8;
+    const bx = unit.x - barW / 2;
+    const by = footY + 10;
+
+    let fillColor = '#22c55e';
+    if (ratio <= 0.3) fillColor = '#ef4444';
+    else if (ratio <= 0.6) fillColor = '#fbbf24';
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(bx - 1, by - 1, barW + 2, barH + 2, 99);
+    ctx.fill();
+    ctx.stroke();
+
+    if (ratio > 0) {
+        ctx.fillStyle = fillColor;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, Math.max(3, barW * ratio), barH, 99);
+        ctx.fill();
+    }
+
+    ctx.font = '800 10.5px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(Math.round(clampedHp) + ' HP', unit.x, by + barH + 12);
+    ctx.restore();
+}
+
+function drawLimb3D(x1, y1, x2, y2, thickness, mainColor, highlightColor) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(2, 6, 23, 0.88)';
+    ctx.lineWidth = thickness + 3.6;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = mainColor;
+    ctx.lineWidth = thickness;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    if (highlightColor) {
+        ctx.strokeStyle = highlightColor;
+        ctx.lineWidth = Math.max(1.4, thickness * 0.36);
+        ctx.beginPath();
+        ctx.moveTo(x1 - 1.2, y1 - 1.2);
+        ctx.lineTo(x2 - 1.2, y2 - 1.2);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
 class Stickman {
     constructor(id, x, color, glow, name, options = {}) {
         this.id = id;
@@ -3408,89 +1744,76 @@ class Stickman {
     }
 
     drawMonster(footY, hipY, shoulderY, headY, swing, drawAngle, rad, handX, handY) {
-        const scale = this.isBoss ? 1.24 : 1.06;
+        const scale = this.isBoss ? 1.24 : 1.08;
         ctx.save();
         ctx.translate(this.x, footY);
         ctx.scale(scale, scale);
         ctx.translate(-this.x, -footY);
 
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.52)';
+        ctx.beginPath();
+        ctx.ellipse(this.x, footY + 3, 28, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
         if (turn === this.id && !gameOver) {
             ctx.strokeStyle = this.color;
-            ctx.lineWidth = 2.5;
+            ctx.lineWidth = 2.6;
             ctx.beginPath();
-            ctx.ellipse(this.x, footY + 2, 26, 6, 0, 0, Math.PI * 2);
+            ctx.ellipse(this.x, footY + 2, 27, 6.5, 0, 0, Math.PI * 2);
             ctx.stroke();
         }
 
+        const legTint = this.frozenTurns > 0 ? '#7dd3fc' : this.color;
+        drawLimb3D(this.x - swing * 0.35, hipY - 6, this.x - swing, footY, 6.5, '#1e293b', legTint);
+        drawLimb3D(this.x, hipY, this.x, shoulderY, 9.5, legTint, '#ffffff');
+        drawLimb3D(this.x + swing * 0.35, hipY - 6, this.x + swing, footY, 6.5, legTint, '#f8fafc');
+
+        const pauldronGrad = ctx.createLinearGradient(this.x - 22, shoulderY - 12, this.x + 22, shoulderY + 6);
+        pauldronGrad.addColorStop(0, '#ffffff');
+        pauldronGrad.addColorStop(0.5, this.color);
+        pauldronGrad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = pauldronGrad;
         ctx.strokeStyle = '#020617';
-        ctx.lineWidth = 9;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(this.x - swing * 0.4, hipY - 6);
-        ctx.lineTo(this.x - swing, footY);
-        ctx.moveTo(this.x + swing * 0.4, hipY - 6);
-        ctx.lineTo(this.x + swing, footY);
-        ctx.moveTo(this.x, hipY);
-        ctx.lineTo(this.x, shoulderY);
-        ctx.stroke();
-
-        ctx.strokeStyle = this.frozenTurns > 0 ? '#7dd3fc' : this.color;
-        ctx.lineWidth = 5.4;
-        ctx.beginPath();
-        ctx.moveTo(this.x - swing * 0.4, hipY - 6);
-        ctx.lineTo(this.x - swing, footY);
-        ctx.moveTo(this.x + swing * 0.4, hipY - 6);
-        ctx.lineTo(this.x + swing, footY);
-        ctx.moveTo(this.x, hipY);
-        ctx.lineTo(this.x, shoulderY);
-        ctx.stroke();
-
-        ctx.fillStyle = '#0f172a';
-        ctx.strokeStyle = this.color;
         ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(this.x - 16, shoulderY + 3);
-        ctx.lineTo(this.x - 23, shoulderY - 9);
-        ctx.lineTo(this.x - 7, shoulderY - 2);
-        ctx.moveTo(this.x + 16, shoulderY + 3);
-        ctx.lineTo(this.x + 23, shoulderY - 9);
-        ctx.lineTo(this.x + 7, shoulderY - 2);
+        ctx.moveTo(this.x - 18, shoulderY + 4);
+        ctx.lineTo(this.x - 25, shoulderY - 11);
+        ctx.lineTo(this.x - 6, shoulderY - 2);
+        ctx.moveTo(this.x + 18, shoulderY + 4);
+        ctx.lineTo(this.x + 25, shoulderY - 11);
+        ctx.lineTo(this.x + 6, shoulderY - 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.strokeStyle = '#020617';
-        ctx.lineWidth = 8;
-        ctx.beginPath();
-        ctx.moveTo(this.x, shoulderY);
-        ctx.lineTo(handX, handY);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#f8fafc';
-        ctx.lineWidth = 4.5;
-        ctx.beginPath();
-        ctx.moveTo(this.x, shoulderY);
-        ctx.lineTo(handX, handY);
-        ctx.stroke();
+        drawLimb3D(this.x, shoulderY, handX, handY, 5.5, '#f8fafc', this.color);
 
         ctx.save();
         ctx.translate(handX, handY);
         ctx.rotate(-rad);
-        ctx.fillStyle = '#090d16';
-        ctx.strokeStyle = this.color;
+        const gunGrad = ctx.createLinearGradient(0, -6, 0, 6);
+        gunGrad.addColorStop(0, '#f8fafc');
+        gunGrad.addColorStop(0.55, this.color);
+        gunGrad.addColorStop(1, '#090d16');
+        ctx.fillStyle = gunGrad;
+        ctx.strokeStyle = '#020617';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.roundRect(-6, -6, 20, 12, 4);
+        ctx.roundRect(-6, -6.5, 22, 13, 4);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#fb7185';
-        ctx.fillRect(11, -3.5, 4, 7);
+        ctx.fillRect(12, -3.5, 4.5, 7);
         ctx.restore();
 
-        ctx.fillStyle = '#090d16';
-        ctx.strokeStyle = this.color;
-        ctx.lineWidth = 3.6;
+        const headGrad = ctx.createRadialGradient(this.x - 4, headY - 5, 2, this.x, headY, 14);
+        headGrad.addColorStop(0, '#ffffff');
+        headGrad.addColorStop(0.45, this.color);
+        headGrad.addColorStop(1, '#090d16');
+        ctx.fillStyle = headGrad;
+        ctx.strokeStyle = '#020617';
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(this.x, headY, 12, 0, Math.PI * 2);
+        ctx.arc(this.x, headY, 12.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
@@ -3506,7 +1829,7 @@ class Stickman {
 
         ctx.fillStyle = '#fb7185';
         ctx.beginPath();
-        ctx.roundRect(this.x + (this.facing === 1 ? 1 : -10), headY - 4, 9, 5, 2);
+        ctx.roundRect(this.x + (this.facing === 1 ? 1 : -10), headY - 4, 9.5, 5, 2);
         ctx.fill();
 
         ctx.restore();
@@ -3531,95 +1854,86 @@ class Stickman {
         if (this.isMonster) {
             this.drawMonster(footY, hipY, shoulderY, headY, swing, drawAngle, rad, handX, handY);
         } else {
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.5)';
+            ctx.beginPath();
+            ctx.ellipse(this.x, footY + 3, 21, 5.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
             if (turn === this.id && !gameOver) {
                 ctx.strokeStyle = powerArmed[this.id] ? '#fbbf24' : this.color;
-                ctx.lineWidth = 2.4;
+                ctx.lineWidth = 2.5;
                 ctx.beginPath();
-                ctx.ellipse(this.x, footY + 2, 22, 5.5, 0, 0, Math.PI * 2);
+                ctx.ellipse(this.x, footY + 2, 23, 6, 0, 0, Math.PI * 2);
                 ctx.stroke();
             }
 
-            ctx.fillStyle = this.color;
-            ctx.globalAlpha = this.isInvisible ? 0.16 : 0.72;
+            const capeGrad = ctx.createLinearGradient(this.x, shoulderY, this.x - this.facing * 20, hipY + 10);
+            capeGrad.addColorStop(0, this.color);
+            capeGrad.addColorStop(1, 'rgba(15, 23, 42, 0.25)');
+            ctx.fillStyle = capeGrad;
+            ctx.globalAlpha = this.isInvisible ? 0.16 : 0.78;
             ctx.beginPath();
             ctx.moveTo(this.x, shoulderY + 1);
-            ctx.lineTo(this.x - this.facing * (19 + Math.abs(swing) * 0.45), hipY + 7);
+            ctx.lineTo(this.x - this.facing * (20 + Math.abs(swing) * 0.45), hipY + 7);
             ctx.lineTo(this.x - this.facing * 5, hipY + 9);
             ctx.closePath();
             ctx.fill();
             ctx.globalAlpha = this.isInvisible ? 0.24 : 1;
 
-            ctx.strokeStyle = '#020617';
-            ctx.lineWidth = 7.6;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
-            ctx.moveTo(this.x - swing * 0.35, hipY - 8);
-            ctx.lineTo(this.x - swing, footY);
-            ctx.moveTo(this.x + swing * 0.35, hipY - 8);
-            ctx.lineTo(this.x + swing, footY);
-            ctx.moveTo(this.x, hipY);
-            ctx.lineTo(this.x, shoulderY);
-            ctx.stroke();
+            const bodyColor = this.frozenTurns > 0 ? '#7dd3fc' : this.color;
+            drawLimb3D(this.x - swing * 0.35, hipY - 8, this.x - swing, footY, 5.2, '#334155', '#e2e8f0');
+            drawLimb3D(this.x, hipY, this.x, shoulderY, 7.2, bodyColor, '#ffffff');
+            drawLimb3D(this.x + swing * 0.35, hipY - 8, this.x + swing, footY, 5.2, '#f8fafc', '#ffffff');
 
-            ctx.strokeStyle = this.frozenTurns > 0 ? '#7dd3fc' : '#ffffff';
-            ctx.lineWidth = 4.4;
+            const jointGrad = ctx.createRadialGradient(this.x - 1.5, shoulderY - 1.5, 1, this.x, shoulderY, 5);
+            jointGrad.addColorStop(0, '#ffffff');
+            jointGrad.addColorStop(1, bodyColor);
+            ctx.fillStyle = jointGrad;
             ctx.beginPath();
-            ctx.moveTo(this.x - swing * 0.35, hipY - 8);
-            ctx.lineTo(this.x - swing, footY);
-            ctx.moveTo(this.x + swing * 0.35, hipY - 8);
-            ctx.lineTo(this.x + swing, footY);
-            ctx.moveTo(this.x, hipY);
-            ctx.lineTo(this.x, shoulderY);
-            ctx.stroke();
-
-            ctx.fillStyle = this.color;
-            ctx.beginPath();
-            ctx.arc(this.x, shoulderY, 3.6, 0, Math.PI * 2);
-            ctx.arc(this.x, hipY, 3.6, 0, Math.PI * 2);
+            ctx.arc(this.x, shoulderY, 4.4, 0, Math.PI * 2);
+            ctx.arc(this.x, hipY, 4.4, 0, Math.PI * 2);
             ctx.fill();
 
-            ctx.strokeStyle = '#020617';
-            ctx.lineWidth = 7.4;
-            ctx.beginPath();
-            ctx.moveTo(this.x, shoulderY);
-            ctx.lineTo(handX, handY);
-            ctx.stroke();
-
-            ctx.strokeStyle = this.color;
-            ctx.lineWidth = 4.4;
-            ctx.beginPath();
-            ctx.moveTo(this.x, shoulderY);
-            ctx.lineTo(handX, handY);
-            ctx.stroke();
+            drawLimb3D(this.x, shoulderY, handX, handY, 5, bodyColor, '#ffffff');
 
             ctx.save();
             ctx.translate(handX, handY);
             ctx.rotate(-rad);
-            ctx.fillStyle = '#0f172a';
+            const barrelGrad = ctx.createLinearGradient(0, -5, 0, 5);
+            barrelGrad.addColorStop(0, '#ffffff');
+            barrelGrad.addColorStop(0.5, '#475569');
+            barrelGrad.addColorStop(1, '#090d16');
+            ctx.fillStyle = barrelGrad;
             ctx.strokeStyle = '#f8fafc';
-            ctx.lineWidth = 1.8;
+            ctx.lineWidth = 1.6;
             ctx.beginPath();
-            ctx.roundRect(-5, -5, 19, 10, 3);
+            ctx.roundRect(-5, -5.5, 20, 11, 3.5);
             ctx.fill();
             ctx.stroke();
             ctx.fillStyle = powerArmed[this.id] ? '#fbbf24' : this.color;
-            ctx.fillRect(11, -3.5, 4, 7);
+            ctx.fillRect(11.5, -3.5, 4, 7);
             ctx.restore();
 
+            const helmColor = powerArmed[this.id] ? '#fbbf24' : this.color;
+            const headGrad = ctx.createRadialGradient(this.x - 3.5, headY - 4, 1.5, this.x, headY, 12);
+            headGrad.addColorStop(0, '#ffffff');
+            headGrad.addColorStop(0.45, helmColor);
+            headGrad.addColorStop(1, '#090d16');
             ctx.beginPath();
-            ctx.arc(this.x, headY, 10.5, 0, Math.PI * 2);
-            ctx.fillStyle = '#090d16';
+            ctx.arc(this.x, headY, 11, 0, Math.PI * 2);
+            ctx.fillStyle = headGrad;
             ctx.fill();
-            ctx.lineWidth = 3.6;
-            ctx.strokeStyle = powerArmed[this.id] ? '#fbbf24' : this.color;
+            ctx.lineWidth = 2.6;
+            ctx.strokeStyle = '#020617';
             ctx.stroke();
 
-            ctx.fillStyle = powerArmed[this.id] ? '#fbbf24' : this.color;
+            ctx.fillStyle = '#fef08a';
             ctx.beginPath();
-            ctx.roundRect(this.x + (this.facing === 1 ? 0 : -8.5), headY - 4, 8.5, 4.8, 2);
+            ctx.roundRect(this.x + (this.facing === 1 ? 0.5 : -8.5), headY - 4, 8.5, 4.6, 2);
             ctx.fill();
         }
+
+        drawUnderfootHpBar(this, footY);
 
         ctx.font = '800 12.5px Inter, sans-serif';
         ctx.textAlign = 'center';
@@ -3630,7 +1944,7 @@ class Stickman {
         const labelY = headY - (this.isBoss ? 30 : 21);
         const tw = ctx.measureText(label).width;
 
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.76)';
         ctx.beginPath();
         ctx.roundRect(this.x - tw / 2 - 7, labelY - 12, tw + 14, 17, 6);
         ctx.fill();
@@ -3928,7 +2242,7 @@ function startSearchTimer(mode = 'quick') {
     const elapsedEl = document.getElementById('dance-elapsed-label');
     if (elapsedEl) elapsedEl.innerText = '00:00';
     document.getElementById('status-msg').innerText = mode === 'invite'
-        ? 'Oda kuruldu! Arkadaşın katıldığında Hazırım lobisi açılır.'
+        ? 'Oda (' + activeInviteRoomCode + ') kuruldu! Davet linki kopyalandı, arkadaşın bekleniyor.'
         : 'Rakip aranıyor... (0s)';
 
     searchTimerInterval = setInterval(() => {
@@ -3939,10 +2253,6 @@ function startSearchTimer(mode = 'quick') {
 
         if (mode === 'quick') {
             document.getElementById('status-msg').innerText = 'Rakip aranıyor... (' + searchElapsedSec + 's) • Online arena aktif';
-            if (searchElapsedSec >= 30) {
-                const warmupBox = document.getElementById('bot-warmup-box');
-                if (warmupBox) warmupBox.style.display = 'flex';
-            }
         }
     }, 1000);
 }
@@ -3997,6 +2307,7 @@ function startQuickMatch() {
 }
 
 function createInviteLink() {
+    playSfx('ui_invite');
     activeStageConfig = null;
     const myName = getNickname();
     const code = generateInviteCode();
@@ -4021,12 +2332,19 @@ function createInviteLink() {
 }
 
 function joinInvitedRoom(code) {
+    const cleanCode = String(code || '').trim().toUpperCase();
+    if (!cleanCode) {
+        document.getElementById('status-msg').innerText = 'Lütfen geçerli bir oda kodu girin.';
+        return;
+    }
+    playSfx('ui_primary');
+    activeInviteRoomCode = cleanCode;
     activeStageConfig = null;
     const myName = getNickname();
     connectSocket((ws) => {
         ws.send(JSON.stringify({
             type: 'join_room',
-            room: code,
+            room: cleanCode,
             name: myName,
             playerId: myIdentity.playerId,
             recoveryCode: myIdentity.recoveryCode
@@ -4039,7 +2357,9 @@ function cancelWaiting() {
     hideDanceLobby();
     hideReadyLobby();
     if (socket) {
-        socket.send(JSON.stringify({ type: 'cancel_search' }));
+        if (socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: 'cancel_search' }));
+        }
         socket.close();
         socket = null;
     }
@@ -4085,7 +2405,7 @@ function connectSocket(onOpenCallback, isReconnect = false) {
         hideDanceLobby();
         hideReadyLobby();
         if (!isReconnect) {
-            document.getElementById('status-msg').innerText = 'Online sunucuya ulaşılamadı. Bota karşı veya 50 Bölüm Macera oynayabilirsin.';
+            document.getElementById('status-msg').innerText = 'Online sunucuya ulaşılamadı. Bota karşı veya 2 kişilik oynayabilirsin.';
             document.getElementById('main-buttons').style.display = 'flex';
             document.getElementById('cancel-wait-btn').style.display = 'none';
         }
@@ -4861,7 +3181,61 @@ function syncUI() {
 
 let lastSentMoveTime = 0;
 
+function drawArtisticSkyDetails(theme, tSec) {
+    const horizonGrad = ctx.createRadialGradient(W * 0.5, H * 0.44, 30, W * 0.5, H * 0.44, 540);
+    horizonGrad.addColorStop(0, theme.horizonGlow);
+    horizonGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = horizonGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    if (theme.artMode === 'cyber') {
+        skyStars.forEach((st, idx) => {
+            const alpha = 0.25 + 0.55 * Math.abs(Math.sin(tSec * 1.8 + st.twinkleOffset));
+            ctx.fillStyle = idx % 3 === 0 ? 'rgba(56, 189, 248, ' + alpha + ')' : 'rgba(248, 250, 252, ' + alpha + ')';
+            ctx.beginPath();
+            ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 80) {
+            ctx.beginPath();
+            ctx.moveTo(gx, 0);
+            ctx.lineTo(gx, H * 0.65);
+            ctx.stroke();
+        }
+        ctx.restore();
+    } else if (theme.artMode === 'desert') {
+        const sunGrad = ctx.createRadialGradient(W * 0.72, H * 0.25, 12, W * 0.72, H * 0.25, 130);
+        sunGrad.addColorStop(0, '#fef08a');
+        sunGrad.addColorStop(0.35, '#fb923c');
+        sunGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath();
+        ctx.arc(W * 0.72, H * 0.25, 130, 0, Math.PI * 2);
+        ctx.fill();
+    } else if (theme.artMode === 'glacier') {
+        const auroraGrad = ctx.createLinearGradient(0, 40, W, 240);
+        auroraGrad.addColorStop(0, 'rgba(45, 212, 191, 0.14)');
+        auroraGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.18)');
+        auroraGrad.addColorStop(1, 'rgba(167, 139, 250, 0.12)');
+        ctx.fillStyle = auroraGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, 140);
+        for (let x = 0; x <= W; x += 60) {
+            ctx.lineTo(x, 125 + Math.sin(x * 0.008 + tSec * 1.2) * 38);
+        }
+        ctx.lineTo(W, 250);
+        ctx.lineTo(0, 250);
+        ctx.closePath();
+        ctx.fill();
+    }
+}
+
 function drawModernArenaBackground(theme) {
+    const tSec = performance.now() * 0.001;
     const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
     skyGrad.addColorStop(0, theme.skyTop);
     skyGrad.addColorStop(0.55, theme.skyMid);
@@ -4869,11 +3243,7 @@ function drawModernArenaBackground(theme) {
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, W, H);
 
-    const glowGrad = ctx.createRadialGradient(W * 0.5, H * 0.25, 20, W * 0.5, H * 0.25, 420);
-    glowGrad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-    glowGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = glowGrad;
-    ctx.fillRect(0, 0, W, H);
+    drawArtisticSkyDetails(theme, tSec);
 
     ctx.fillStyle = theme.ridgeFar;
     ctx.beginPath();
@@ -4918,6 +3288,25 @@ function drawModernTerrain(theme) {
     ctx.fill();
 
     ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x < W; x++) ctx.lineTo(x, terrain[x]);
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.clip();
+
+    groundSpeckles.forEach((sp, idx) => {
+        const sx = Math.floor(sp.nx * (W - 1));
+        const baseY = terrain[sx] || 480;
+        const sy = baseY + 12 + sp.ny * (H - baseY);
+        ctx.fillStyle = idx % 2 === 0 ? 'rgba(255, 255, 255, 0.08)' : 'rgba(2, 6, 23, 0.24)';
+        ctx.beginPath();
+        ctx.arc(sx, sy, sp.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    ctx.restore();
+
+    ctx.save();
     ctx.strokeStyle = theme.strata;
     ctx.lineWidth = 2;
     [34, 72, 118].forEach(offset => {
@@ -4931,7 +3320,7 @@ function drawModernTerrain(theme) {
     });
     ctx.restore();
 
-    ctx.strokeStyle = 'rgba(2, 6, 23, 0.75)';
+    ctx.strokeStyle = 'rgba(2, 6, 23, 0.78)';
     ctx.lineWidth = 7;
     ctx.beginPath();
     for (let x = 0; x < W; x++) {
@@ -5491,32 +3880,31 @@ function createLobbyMatch(roomId, p1Profile, p2Profile) {
         wind: Math.floor(Math.random() * 11) - 5,
         turn: 'p1',
         timeLeft: 20,
-        timer: null,
-        players: { p1, p2 }
+        players: { p1, p2 },
+        timer: null
     };
 
-    p1.ws.matchId = roomId;
-    p1.ws.role = 'p1';
-    p2.ws.matchId = roomId;
-    p2.ws.role = 'p2';
+    p1.ws._matchId = roomId;
+    p1.ws._role = 'p1';
+    p2.ws._matchId = roomId;
+    p2.ws._role = 'p2';
 
     rooms.set(roomId, match);
     startLobbyTimer(match);
 }
 
 function advanceTurn(match, shooterRole) {
-    if (!match || match.phase !== 'playing') return;
     const nextRole = shooterRole === 'p1' ? 'p2' : 'p1';
     match.turn = nextRole;
     match.wind = Math.floor(Math.random() * 11) - 5;
     match.timeLeft = 20;
 
     const nextPlayer = match.players[nextRole];
+    nextPlayer.fuel = 100;
+    nextPlayer.healedThisTurn = false;
     if (nextPlayer.invisibleTurns > 0) nextPlayer.invisibleTurns -= 1;
     if (nextPlayer.iceCooldown > 0) nextPlayer.iceCooldown -= 1;
     if (nextPlayer.planeCooldown > 0) nextPlayer.planeCooldown -= 1;
-    nextPlayer.healedThisTurn = false;
-    nextPlayer.fuel = 100;
 
     const crate = Math.random() < 0.45
         ? { id: Date.now(), x: Math.floor(260 + Math.random() * 680), kind: Math.random() < 0.5 ? 'heal' : 'energy' }
@@ -5537,21 +3925,20 @@ function advanceTurn(match, shooterRole) {
             p2: { rage: match.players.p2.rage, powerArmed: match.players.p2.powerArmed }
         }
     });
-
-    startTurnTimer(match);
 }
 
 function startTurnTimer(match) {
     clearInterval(match.timer);
     match.timeLeft = 20;
-    broadcastMatch(match, { type: 'timer', timeLeft: match.timeLeft });
 
     match.timer = setInterval(() => {
         const activeMatch = rooms.get(match.id);
-        if (!activeMatch || activeMatch.phase !== 'playing') {
+        if (!activeMatch) {
             clearInterval(match.timer);
             return;
         }
+        if (activeMatch.phase !== 'playing' || activeMatch.turn === 'animating') return;
+
         activeMatch.timeLeft -= 1;
         broadcastMatch(activeMatch, { type: 'timer', timeLeft: activeMatch.timeLeft });
 
@@ -5570,228 +3957,259 @@ wss.on('connection', (ws) => {
             return;
         }
 
-        if (msg.type === 'reconnect_match') {
-            const match = rooms.get(msg.roomId);
-            if (!match || match.phase !== 'playing') return;
-            const role = ['p1', 'p2'].find((r) => match.players[r].token === msg.token);
-            if (!role) return;
-
-            const player = match.players[role];
-            if (player.disconnectTimer) {
-                clearTimeout(player.disconnectTimer);
-                player.disconnectTimer = null;
-            }
-            player.ws = ws;
-            ws.matchId = match.id;
-            ws.role = role;
-
-            safeSend(ws, {
-                type: 'reconnected',
-                turn: match.turn,
-                wind: match.wind,
-                timeLeft: match.timeLeft
-            });
-
-            const otherRole = role === 'p1' ? 'p2' : 'p1';
-            safeSend(match.players[otherRole].ws, { type: 'opponent_reconnected' });
-            return;
-        }
-
         if (msg.type === 'quick_match') {
-            const profile = {
-                ws,
-                name: (msg.name || 'Oyuncu').trim().slice(0, 12),
-                playerId: msg.playerId || '',
-                recoveryCode: msg.recoveryCode || ''
-            };
             if (quickMatchQueue && quickMatchQueue.ws !== ws && quickMatchQueue.ws.readyState === WebSocket.OPEN) {
-                const p1Profile = quickMatchQueue;
+                const waiting = quickMatchQueue;
                 quickMatchQueue = null;
-                const matchId = 'match_' + crypto.randomBytes(4).toString('hex');
-                createLobbyMatch(matchId, p1Profile, profile);
+                const roomId = 'QM_' + generateInviteCode();
+                createLobbyMatch(roomId, waiting, {
+                    ws,
+                    name: msg.name,
+                    playerId: msg.playerId,
+                    recoveryCode: msg.recoveryCode
+                });
             } else {
-                quickMatchQueue = profile;
+                quickMatchQueue = {
+                    ws,
+                    name: msg.name,
+                    playerId: msg.playerId,
+                    recoveryCode: msg.recoveryCode
+                };
                 safeSend(ws, { type: 'searching' });
             }
             return;
         }
 
         if (msg.type === 'join_room') {
-            const code = (msg.room || '').trim().toUpperCase();
-            if (!code) return;
-            const roomKey = 'room_' + code;
-            const existing = rooms.get(roomKey);
-            const profile = {
-                ws,
-                name: (msg.name || 'Oyuncu').trim().slice(0, 12),
-                playerId: msg.playerId || '',
-                recoveryCode: msg.recoveryCode || ''
-            };
+            const roomCode = String(msg.room || '').trim().toUpperCase();
+            if (!roomCode) return;
 
+            const hostKey = 'INV_' + roomCode;
+            const existing = rooms.get(hostKey) || rooms.get(roomCode);
             if (!existing) {
-                rooms.set(roomKey, {
-                    id: roomKey,
-                    phase: 'waiting_invite',
-                    hostProfile: profile
+                rooms.set(hostKey, {
+                    id: hostKey,
+                    inviteCode: roomCode,
+                    phase: 'waiting_friend',
+                    host: {
+                        ws,
+                        name: msg.name,
+                        playerId: msg.playerId,
+                        recoveryCode: msg.recoveryCode
+                    }
                 });
-                ws.waitingRoomKey = roomKey;
-                safeSend(ws, { type: 'waiting_room', role: 'p1', room: code });
-            } else if (existing.phase === 'waiting_invite') {
-                rooms.delete(roomKey);
-                createLobbyMatch(roomKey, existing.hostProfile, profile);
-            } else {
-                safeSend(ws, { type: 'error', message: 'Bu davet odası dolu veya süresi geçmiş.' });
+                ws._waitingRoomId = hostKey;
+                safeSend(ws, { type: 'waiting_room', role: 'p1', room: roomCode });
+                return;
             }
+
+            if (existing.phase === 'waiting_friend' && existing.host && existing.host.ws.readyState === WebSocket.OPEN) {
+                const hostData = existing.host;
+                rooms.delete(existing.id);
+                const activeRoomId = 'ROOM_' + roomCode;
+                createLobbyMatch(activeRoomId, hostData, {
+                    ws,
+                    name: msg.name,
+                    playerId: msg.playerId,
+                    recoveryCode: msg.recoveryCode
+                });
+                return;
+            }
+
+            safeSend(ws, { type: 'error', message: 'Bu oda şu anda dolu veya kapandı.' });
             return;
         }
 
         if (msg.type === 'player_ready') {
-            const match = rooms.get(ws.matchId);
-            if (!match || match.phase !== 'lobby' || !ws.role) return;
-            const player = match.players[ws.role];
-            player.ready = !!msg.ready;
+            const match = rooms.get(ws._matchId);
+            if (!match || match.phase !== 'lobby') return;
+            const role = ws._role;
+            if (!match.players[role]) return;
+
+            match.players[role].ready = !!msg.ready;
+            sendLobbySnapshot(match);
 
             if (match.players.p1.ready && match.players.p2.ready) {
                 beginActiveMatch(match);
-            } else {
-                sendLobbySnapshot(match);
-            }
-            return;
-        }
-
-        if (msg.type === 'update_profile') {
-            const match = rooms.get(ws.matchId);
-            if (match && ws.role && match.players[ws.role]) {
-                const p = match.players[ws.role];
-                if (msg.name) p.name = String(msg.name).trim().slice(0, 12);
-                if (msg.playerId) p.playerId = String(msg.playerId);
-                if (msg.recoveryCode) p.recoveryCode = String(msg.recoveryCode);
             }
             return;
         }
 
         if (msg.type === 'cancel_search') {
             if (quickMatchQueue && quickMatchQueue.ws === ws) quickMatchQueue = null;
-            if (ws.waitingRoomKey) {
-                const r = rooms.get(ws.waitingRoomKey);
-                if (r && r.phase === 'waiting_invite') rooms.delete(ws.waitingRoomKey);
-                ws.waitingRoomKey = null;
+            if (ws._waitingRoomId) {
+                rooms.delete(ws._waitingRoomId);
+                ws._waitingRoomId = null;
             }
             return;
         }
 
-        const match = rooms.get(ws.matchId);
-        if (!match || !ws.role) return;
-        const otherRole = ws.role === 'p1' ? 'p2' : 'p1';
-        const otherWs = match.players[otherRole] && match.players[otherRole].ws;
+        if (msg.type === 'reconnect_match') {
+            const match = rooms.get(msg.roomId);
+            if (!match) {
+                safeSend(ws, { type: 'error', message: 'Eski oda artık aktif değil.' });
+                return;
+            }
+            const role = ['p1', 'p2'].find((r) => match.players[r] && match.players[r].token === msg.token);
+            if (!role) {
+                safeSend(ws, { type: 'error', message: 'Bağlantı anahtarı geçersiz.' });
+                return;
+            }
+            const p = match.players[role];
+            if (p.disconnectTimer) {
+                clearTimeout(p.disconnectTimer);
+                p.disconnectTimer = null;
+            }
+            p.ws = ws;
+            ws._matchId = match.id;
+            ws._role = role;
+            safeSend(ws, {
+                type: 'reconnected',
+                yourRole: role,
+                turn: match.turn,
+                wind: match.wind,
+                timeLeft: match.timeLeft
+            });
+            const otherRole = role === 'p1' ? 'p2' : 'p1';
+            safeSend(match.players[otherRole].ws, { type: 'opponent_reconnected' });
+            return;
+        }
 
-        if (msg.type === 'sync_move' || msg.type === 'fire') {
-            if (msg.type === 'fire') {
-                clearInterval(match.timer);
-                if (msg.powerBoost) {
-                    match.players[ws.role].powerArmed = true;
-                    match.players[ws.role].rage = 0;
+        const match = rooms.get(ws._matchId);
+        if (!match) return;
+
+        if (msg.type === 'update_profile') {
+            const p = match.players[ws._role];
+            if (p) {
+                if (msg.name) p.name = String(msg.name).slice(0, 14);
+                if (msg.playerId) p.playerId = String(msg.playerId);
+                if (msg.recoveryCode) p.recoveryCode = String(msg.recoveryCode);
+            }
+            return;
+        }
+
+        if (msg.type === 'sync_move' || msg.type === 'activate_stealth' || msg.type === 'use_heal' || msg.type === 'activate_power') {
+            const p = match.players[ws._role];
+            if (p) {
+                if (msg.type === 'activate_stealth') {
+                    p.stealthUsedTotal = true;
+                    p.invisibleTurns = 2;
+                } else if (msg.type === 'use_heal') {
+                    p.healUsedTotal = true;
+                    p.healedThisTurn = true;
+                    p.hp = Math.min(100, p.hp + 25);
+                    p.fuel = Math.max(0, p.fuel - 50);
+                } else if (msg.type === 'activate_power') {
+                    p.rage = 0;
+                    p.powerArmed = true;
                 }
             }
-            safeSend(otherWs, msg);
-        } else if (msg.type === 'activate_stealth') {
-            const player = match.players[ws.role];
-            if (player.stealthUsedTotal || player.invisibleTurns > 0) return;
-            player.stealthUsedTotal = true;
-            player.invisibleTurns = 2;
-            broadcastMatch(match, { type: 'activate_stealth', player: ws.role, invisibleTurns: 2 });
-        } else if (msg.type === 'activate_power') {
-            const player = match.players[ws.role];
-            if (player.rage < 50 || player.powerArmed) return;
-            player.rage = 0;
-            player.powerArmed = true;
-            broadcastMatch(match, { type: 'activate_power', player: ws.role });
-        } else if (msg.type === 'use_heal') {
-            const player = match.players[ws.role];
-            if (player.healUsedTotal || player.hp >= 100 || player.fuel < 50) return;
-            player.fuel = Math.max(0, player.fuel - 50);
-            player.healUsedTotal = true;
-            player.healedThisTurn = true;
-            player.hp = Math.min(100, player.hp + 25);
-            broadcastMatch(match, { type: 'use_heal', player: ws.role, hp: player.hp, fuel: player.fuel });
-        } else if (msg.type === 'turn_resolved') {
-            advanceTurn(match, ws.role);
-        } else if (msg.type === 'crate_collected') {
-            safeSend(otherWs, msg);
-        } else if (msg.type === 'match_end') {
-            clearInterval(match.timer);
-            match.phase = 'finished';
+            const otherRole = ws._role === 'p1' ? 'p2' : 'p1';
+            safeSend(match.players[otherRole].ws, msg);
+            return;
+        }
+
+        if (msg.type === 'fire') {
+            match.turn = 'animating';
+            const shooter = match.players[ws._role];
+            const usedPowerBoost = !!(msg.powerBoost || (shooter && shooter.powerArmed));
+            if (shooter) shooter.powerArmed = false;
+
+            const otherRole = ws._role === 'p1' ? 'p2' : 'p1';
+            safeSend(match.players[otherRole].ws, {
+                ...msg,
+                shooter: ws._role,
+                powerBoost: usedPowerBoost
+            });
+            return;
+        }
+
+        if (msg.type === 'turn_resolved') {
+            if (match.turn === 'animating') {
+                advanceTurn(match, msg.shooter || ws._role);
+            }
+            return;
+        }
+
+        if (msg.type === 'crate_collected') {
+            const otherRole = ws._role === 'p1' ? 'p2' : 'p1';
+            safeSend(match.players[otherRole].ws, msg);
+            return;
+        }
+
+        if (msg.type === 'match_end') {
             const winnerRole = msg.winnerRole === 'p2' ? 'p2' : 'p1';
             const winnerPlayer = match.players[winnerRole];
-
-            if (winnerPlayer && winnerPlayer.playerId && !winnerPlayer.winRecorded) {
+            if (winnerPlayer && !winnerPlayer.winRecorded && winnerPlayer.playerId) {
                 winnerPlayer.winRecorded = true;
                 try {
                     const standing = await recordWinToLeaderboard({
                         playerId: winnerPlayer.playerId,
                         nickname: winnerPlayer.name,
                         recoveryCode: winnerPlayer.recoveryCode,
-                        reportedStreak: msg.streak
+                        reportedStreak: msg.streak || 1
                     });
-                    safeSend(winnerPlayer.ws, {
+                    broadcastMatch(match, {
                         type: 'leaderboard_updated',
                         winnerRole,
                         standing
                     });
                 } catch (err) {
-                    console.error('Failed to record win:', err.message);
+                    console.error('Leaderboard record error:', err.message);
                 }
             }
-        } else if (msg.type === 'rematch_request') {
-            match.players[ws.role].rematchReady = true;
-            if (match.players.p1.rematchReady && match.players.p2.rematchReady) {
+            return;
+        }
+
+        if (msg.type === 'rematch_request') {
+            const me = match.players[ws._role];
+            const otherRole = ws._role === 'p1' ? 'p2' : 'p1';
+            const other = match.players[otherRole];
+            if (!me || !other) return;
+
+            me.rematchReady = true;
+            if (other.rematchReady) {
                 resetMatchForRematch(match);
             } else {
-                safeSend(otherWs, { type: 'rematch_request' });
+                safeSend(other.ws, { type: 'rematch_request' });
             }
         }
     });
 
     ws.on('close', () => {
         if (quickMatchQueue && quickMatchQueue.ws === ws) quickMatchQueue = null;
-        if (ws.waitingRoomKey) {
-            const r = rooms.get(ws.waitingRoomKey);
-            if (r && r.phase === 'waiting_invite') rooms.delete(ws.waitingRoomKey);
+        if (ws._waitingRoomId) {
+            rooms.delete(ws._waitingRoomId);
+            ws._waitingRoomId = null;
         }
 
-        const match = rooms.get(ws.matchId);
-        if (match && ws.role && match.players[ws.role]) {
-            const disconnectedPlayer = match.players[ws.role];
-            const otherRole = ws.role === 'p1' ? 'p2' : 'p1';
-            const otherPlayer = match.players[otherRole];
+        const match = rooms.get(ws._matchId);
+        if (!match || !ws._role) return;
 
-            if (match.phase === 'lobby') {
-                clearInterval(match.timer);
-                safeSend(otherPlayer && otherPlayer.ws, { type: 'error', message: 'Rakip lobiden ayrıldı.' });
-                rooms.delete(match.id);
-                return;
-            }
+        const role = ws._role;
+        const otherRole = role === 'p1' ? 'p2' : 'p1';
+        const disconnectedPlayer = match.players[role];
+        const otherPlayer = match.players[otherRole];
 
-            if (match.phase === 'playing') {
-                safeSend(otherPlayer && otherPlayer.ws, { type: 'opponent_reconnecting' });
-                disconnectedPlayer.disconnectTimer = setTimeout(() => {
-                    const activeMatch = rooms.get(match.id);
-                    if (!activeMatch) return;
-                    clearInterval(activeMatch.timer);
-                    safeSend(otherPlayer && otherPlayer.ws, { type: 'opponent_left' });
-                    rooms.delete(match.id);
-                }, 15000);
-                return;
-            }
-
+        if (match.phase === 'lobby') {
             clearInterval(match.timer);
-            safeSend(otherPlayer && otherPlayer.ws, { type: 'opponent_left' });
+            safeSend(otherPlayer && otherPlayer.ws, { type: 'error', message: 'Rakip lobiden ayrıldı.' });
             rooms.delete(match.id);
+            return;
+        }
+
+        safeSend(otherPlayer && otherPlayer.ws, { type: 'opponent_reconnecting' });
+
+        if (disconnectedPlayer) {
+            disconnectedPlayer.disconnectTimer = setTimeout(() => {
+                clearInterval(match.timer);
+                safeSend(otherPlayer && otherPlayer.ws, { type: 'opponent_left' });
+                rooms.delete(match.id);
+            }, 15000);
         }
     });
 });
 
 server.listen(PORT, () => {
-    console.log('STICK BLAST sunucusu http://localhost:' + PORT + ' üzerinde çalışıyor');
-    console.log('Liderlik Tablosu Depolaması:', hasSupabaseConfig() ? 'Supabase Aktif' : 'Bellek (Geçici)');
+    console.log('STICK BLAST sunucusu ' + PORT + ' portu üzerinde çalışıyor.');
 });
