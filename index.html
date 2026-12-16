@@ -81,8 +81,8 @@
         }
 
         .player-box {
-            width: 39%;
-            max-width: 240px;
+            width: 38%;
+            max-width: 235px;
             display: flex;
             flex-direction: column;
             gap: 4px;
@@ -157,9 +157,16 @@
             border: 1px solid var(--panel-border);
             color: #e2e8f0;
             border-radius: 8px;
-            padding: 3px 8px;
+            padding: 3px 7px;
             font-size: 11.5px;
             cursor: pointer;
+            transition: opacity 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+        }
+
+        .icon-btn.music-off {
+            opacity: 0.48;
+            border-color: rgba(251, 113, 133, 0.35);
+            background: rgba(251, 113, 133, 0.1);
         }
 
         /* 2. ORTA HARİTA ALANI */
@@ -919,8 +926,9 @@
         <div class="top-center-actions">
             <div id="conn-badge">ARENA</div>
             <div class="sys-btns">
-                <button class="icon-btn" id="sound-btn" onclick="toggleSound()">🔊</button>
-                <button class="icon-btn" onclick="playSfx('ui_primary'); toggleQuickMenu(true)">☰</button>
+                <button class="icon-btn" id="sound-btn" onclick="toggleSound()" title="Ses Efektleri">🔊</button>
+                <button class="icon-btn" id="music-btn" onclick="toggleMusic()" title="Fon Müziği">🎵</button>
+                <button class="icon-btn" onclick="playSfx('ui_primary'); toggleQuickMenu(true)" title="Menü">☰</button>
             </div>
         </div>
 
@@ -1398,6 +1406,7 @@ const challengedStreakParam = urlParams.get('streak');
 
 window.addEventListener('DOMContentLoaded', () => {
     syncInstallButtonVisibility();
+    syncMusicButtonUI();
     const savedNick = localStorage.getItem('stick_nick');
     if (savedNick) document.getElementById('nick-input').value = savedNick;
 
@@ -1555,6 +1564,7 @@ function drawAngleDial(angleDeg, facing, prevAngleDeg) {
 
 /* SES & GERİLİMLİ SAVAŞ FON MÜZİĞİ MOTORU */
 let soundEnabled = true;
+let musicEnabled = true;
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
 let lastStepSoundTime = 0;
@@ -1563,27 +1573,36 @@ let lastFlightSoundTime = 0;
 let bgmInterval = null;
 let bgmStep = 0;
 
+function syncMusicButtonUI() {
+    const btn = document.getElementById('music-btn');
+    if (!btn) return;
+    const active = soundEnabled && musicEnabled;
+    btn.innerText = active ? '🎵' : '🎶';
+    btn.classList.toggle('music-off', !active);
+}
+
 function initAudio() {
     if (!audioCtx) audioCtx = new AudioCtx();
     if (audioCtx.state === 'suspended') {
         audioCtx.resume().catch(() => {});
     }
-    startBattleMusic();
+    if (soundEnabled && musicEnabled) {
+        startBattleMusic();
+    }
 }
 
 function startBattleMusic() {
-    if (bgmInterval || !soundEnabled) return;
+    if (bgmInterval || !soundEnabled || !musicEnabled) return;
     const bassPattern = [110, 110, 130.81, 110, 146.83, 130.81, 98, 110];
     const leadPattern = [440, 0, 523.25, 493.88, 587.33, 0, 523.25, 659.25];
 
     bgmInterval = setInterval(() => {
-        if (!soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+        if (!soundEnabled || !musicEnabled || !audioCtx || audioCtx.state !== 'running') return;
         const now = audioCtx.currentTime;
         const isTense = !gameOver && ((turnTimer <= 6) || (p1 && p1.hp <= 35) || (p2 && p2.hp <= 35));
         const stepIdx = bgmStep % bassPattern.length;
         bgmStep++;
 
-        // Derin nabız bas
         const bassOsc = audioCtx.createOscillator();
         const bassGain = audioCtx.createGain();
         bassOsc.type = 'triangle';
@@ -1597,7 +1616,6 @@ function startBattleMusic() {
         bassOsc.start(now);
         bassOsc.stop(now + 0.25);
 
-        // Gerilim perküsyon vuruşu
         if (stepIdx % 2 === 0 || isTense) {
             const percOsc = audioCtx.createOscillator();
             const percGain = audioCtx.createGain();
@@ -1612,7 +1630,6 @@ function startBattleMusic() {
             percOsc.stop(now + 0.08);
         }
 
-        // Atmosferik savaş melodisi
         const leadNote = leadPattern[stepIdx];
         if (leadNote > 0 && !gameOver) {
             const leadOsc = audioCtx.createOscillator();
@@ -1636,15 +1653,29 @@ function stopBattleMusic() {
     }
 }
 
+function toggleMusic() {
+    musicEnabled = !musicEnabled;
+    if (musicEnabled && soundEnabled) {
+        initAudio();
+        startBattleMusic();
+        playSfx('ui_primary');
+    } else {
+        stopBattleMusic();
+        if (soundEnabled) playSfx('ui_back');
+    }
+    syncMusicButtonUI();
+}
+
 function toggleSound() {
     soundEnabled = !soundEnabled;
     document.getElementById('sound-btn').innerText = soundEnabled ? '🔊' : '🔇';
     if (soundEnabled) {
         playSfx('sound_on');
-        startBattleMusic();
+        if (musicEnabled) startBattleMusic();
     } else {
         stopBattleMusic();
     }
+    syncMusicButtonUI();
 }
 
 function playSfx(kind, ratioParam = 0) {
@@ -2182,7 +2213,6 @@ class Stickman {
             ctx.stroke();
         }
 
-        // Nişan + Rüzgar İpucu Çizgisi
         if (turn === this.id && !gameOver && this.frozenTurns === 0) {
             const aimEndX = handX + Math.cos(rad) * 84;
             const aimEndY = handY - Math.sin(rad) * 84;
@@ -2259,7 +2289,6 @@ class Shell {
         ctx.shadowColor = '#34d399';
         ctx.shadowBlur = 18;
 
-        // Kuyruk kanadı
         ctx.fillStyle = '#059669';
         ctx.beginPath();
         ctx.moveTo(-20, 0);
@@ -2268,7 +2297,6 @@ class Shell {
         ctx.closePath();
         ctx.fill();
 
-        // Ana gövde
         ctx.fillStyle = '#f8fafc';
         ctx.strokeStyle = '#10b981';
         ctx.lineWidth = 2;
@@ -2281,7 +2309,6 @@ class Shell {
         ctx.fill();
         ctx.stroke();
 
-        // Ana kanat
         ctx.fillStyle = '#34d399';
         ctx.beginPath();
         ctx.moveTo(4, 1);
@@ -2291,7 +2318,6 @@ class Shell {
         ctx.closePath();
         ctx.fill();
 
-        // Kokpit camı
         ctx.fillStyle = '#38bdf8';
         ctx.beginPath();
         ctx.ellipse(9, -2.5, 6, 2.6, 0, 0, Math.PI * 2);
