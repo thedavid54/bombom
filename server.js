@@ -3,11 +3,28 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const WebSocket = require('ws');
+const { createClient } = require('@supabase/supabase-js');
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_DIR = __dirname;
-const DATA_DIR = path.join(__dirname, 'data');
-const STATE_FILE = path.join(DATA_DIR, 'state.json');
+
+const SUPABASE_URL = String(process.env.SUPABASE_URL || '').trim();
+const SUPABASE_SERVICE_KEY = String(
+    process.env.SUPABASE_SERVICE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_KEY ||
+    ''
+).trim();
+
+const supabase = (SUPABASE_URL && SUPABASE_SERVICE_KEY)
+    ? createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false }
+    })
+    : null;
+
+if (!supabase) {
+    console.warn('UYARI: SUPABASE_URL veya SUPABASE_SERVICE_KEY tanimli degil; veriler kalici DB yerine yalnizca bellekte tutulacak.');
+}
 
 const MIME_TYPES = {
     '.html': 'text/html; charset=utf-8',
@@ -22,22 +39,6 @@ const MIME_TYPES = {
     '.ico': 'image/x-icon'
 };
 
-function ensureStorage() {
-    if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    if (!fs.existsSync(STATE_FILE)) {
-        const initial = {
-            players: {},
-            accountsByUsername: {},
-            tokens: {}
-        };
-        fs.writeFileSync(STATE_FILE, JSON.stringify(initial, null, 2), 'utf8');
-    }
-}
-
-ensureStorage();
-
 function sanitizeBio(rawBio) {
     return String(rawBio || '')
         .replace(/[\r\n]+/g, ' ')
@@ -45,27 +46,128 @@ function sanitizeBio(rawBio) {
         .slice(0, 70);
 }
 
-function loadPersistentState() {
+let persistentState = {
+    players: {},
+    accountsByUsername: {},
+    tokens: {}
+};
+
+async function loadPersistentState() {
+    const nextState = {
+        players: {},
+        accountsByUsername: {},
+        tokens: {}
+    };
+
+    if (!supabase) {
+        persistentState = nextState;
+        return;
+    }
+
     try {
-        const raw = fs.readFileSync(STATE_FILE, 'utf8');
-        const parsed = JSON.parse(raw);
-        return {
-            players: parsed.players && typeof parsed.players === 'object' ? parsed.players : {},
-            accountsByUsername: parsed.accountsByUsername && typeof parsed.accountsByUsername === 'object' ? parsed.accountsByUsername : {},
-            tokens: parsed.tokens && typeof parsed.tokens === 'object' ? parsed.tokens : {}
-        };
-    } catch {
-        return { players: {}, accountsByUsername: {}, tokens: {} };
+        const [{ data: accRows, error: accErr }, { data: lbRows, error: lbErr }] = await Promise.all([
+            supabase.from('sb_accounts').select('*'),
+            supabase.from('sb_leaderboard').select('*')
+        ]);
+
+        if (accErr) {
+            console.error('sb_accounts okuma hatasi:', accErr.message);
+        } else if (Array.isArray(accRows)) {
+            for (const row of accRows) {
+                if (!row || !row.username || !row.player_id) continue;
+                const uKey = String(row.username).trim().toLocaleLowerCase('tr-TR');
+                nextState.accountsByUsername[uKey] = {
+                    player_id: String(row.player_id),
+                    username: String(row.username),
+                    bio: sanitizeBio(row.bio || ''),
+                    salt: String(row.salt || ''),
+                    passwordHash: String(row.password_hash || ''),
+                    wins: Number(row.wins || 0),
+                    best_streak: Number(row.best_streak || 0),
+                    max_stage: Number(row.max_stage || 0),
+                    created_at: Number(row.created_at || Date.now())
+                };
+            }
+        }
+
+        if (lbErr) {
+            console.error('sb_leaderboard okuma hatasi:', lbErr.message);
+        } else if (Array.isArray(lbRows)) {
+            for (const row of lbRows) {
+                if (!row || !row.player_id) continue;
+                nextState.players[String(row.player_id)] = {
+                    player_id: String(row.player_id),
+                    nickname: String(row.nickname || 'Oyuncu').slice(0, 12) || 'Oyuncu',
+                    bio: sanitizeBio(row.bio || ''),
+                    wins: Number(row.wins || 0),
+                    best_streak: Number(row.best_streak || 0),
+                    max_stage: Number(row.max_stage || 0),
+                    is_member: !!row.is_member,
+                    updated_at: Number(row.updated_at || Date.now())
+                };
+            }
+        }
+
+        for (const acc of Object.values(nextState.accountsByUsername)) {
+            const existing = nextState.players[acc.player_id];
+            nextState.players[acc.player_id] = {
+                player_id: acc.player_id,
+                nickname: acc.username,
+                bio: sanitizeBio(acc.bio || (existing && existing.bio) || ''),
+                wins: Math.max(Number(acc.wins || 0), Number(existing && existing.wins || 0)),
+                best_streak: Math.max(Number(acc.best_streak || 0), Number(existing && existing.best_streak || 0)),
+                max_stage: Math.max(Number(acc.max_stage || 0), Number(existing && existing.max_stage || 0)),
+                is_member: true,
+                updated_at: Number((existing && existing.updated_at) || acc.created_at || Date.now())
+            };
+        }
+
+        console.log(`Supabase yuklendi: ${Object.keys(nextState.accountsByUsername).length} uye, ${Object.keys(nextState.players).length} oyuncu.`);
+    } catch (err) {
+        console.error('Supabase baslangic okuma hatasi:', err);
+    }
+
+    persistentState = nextState;
+}
+
+async function persistAccountRow(account) {
+    if (!supabase || !account || !account.player_id) return;
+    const payload = {
+        player_id: String(account.player_id),
+        username: String(account.username),
+        salt: String(account.salt || ''),
+        password_hash: String(account.passwordHash || ''),
+        bio: sanitizeBio(account.bio || ''),
+        wins: Number(account.wins || 0),
+        best_streak: Number(account.best_streak || 0),
+        max_stage: Number(account.max_stage || 0),
+        created_at: Number(account.created_at || Date.now())
+    };
+    const { error } = await supabase
+        .from('sb_accounts')
+        .upsert(payload, { onConflict: 'player_id' });
+    if (error) {
+        console.error('sb_accounts kayit hatasi:', error.message);
     }
 }
 
-let persistentState = loadPersistentState();
-
-function savePersistentState() {
-    try {
-        fs.writeFileSync(STATE_FILE, JSON.stringify(persistentState, null, 2), 'utf8');
-    } catch (err) {
-        console.error('Kalici veri kayit hatasi:', err);
+async function persistLeaderboardRow(rec) {
+    if (!supabase || !rec || !rec.player_id) return;
+    const payload = {
+        player_id: String(rec.player_id),
+        nickname: String(rec.nickname || 'Oyuncu').slice(0, 12) || 'Oyuncu',
+        bio: sanitizeBio(rec.bio || ''),
+        wins: Number(rec.wins || 0),
+        best_streak: Number(rec.best_streak || 0),
+        max_stage: Number(rec.max_stage || 0),
+        is_member: !!rec.is_member,
+        updated_at: Number(rec.updated_at || Date.now())
+    };
+    const { error } = await supabase
+        .from('sb_leaderboard')
+        .upsert(payload, { onConflict: 'player_id' });
+    if (error) {
+        console.error('sb_leaderboard kayit hatasi:', error.message);
     }
 }
 
@@ -122,16 +224,20 @@ function getOrCreatePlayerRecord(playerId, nickname = '') {
 }
 
 function syncAccountToPlayerRecord(account) {
-    if (!account || !account.player_id) return;
+    if (!account || !account.player_id) return null;
     const rec = getOrCreatePlayerRecord(account.player_id, account.username);
-    if (!rec) return;
+    if (!rec) return null;
     rec.nickname = account.username;
     rec.bio = sanitizeBio(account.bio || rec.bio || '');
-    rec.wins = Math.max(rec.wins || 0, Number(account.wins || 0));
-    rec.best_streak = Math.max(rec.best_streak || 0, Number(account.best_streak || 0));
-    rec.max_stage = Math.max(rec.max_stage || 0, Number(account.max_stage || 0));
+    rec.wins = Math.max(Number(rec.wins || 0), Number(account.wins || 0));
+    rec.best_streak = Math.max(Number(rec.best_streak || 0), Number(account.best_streak || 0));
+    rec.max_stage = Math.max(Number(rec.max_stage || 0), Number(account.max_stage || 0));
     rec.is_member = true;
     rec.updated_at = Date.now();
+    account.wins = rec.wins;
+    account.best_streak = rec.best_streak;
+    account.max_stage = rec.max_stage;
+    return rec;
 }
 
 function serializeAccount(account) {
@@ -189,7 +295,7 @@ function getRankedPlayers(tab = 'online') {
         }));
 }
 
-function recordMatchWin(playerId, nickname, streakVal = 1) {
+async function recordMatchWin(playerId, nickname, streakVal = 1) {
     if (!playerId) return null;
     const rec = getOrCreatePlayerRecord(playerId, nickname);
     rec.wins = Number(rec.wins || 0) + 1;
@@ -201,9 +307,10 @@ function recordMatchWin(playerId, nickname, streakVal = 1) {
         acc.wins = rec.wins;
         acc.best_streak = rec.best_streak;
         rec.is_member = true;
+        await persistAccountRow(acc);
     }
+    await persistLeaderboardRow(rec);
 
-    savePersistentState();
     const ranked = getRankedPlayers('online');
     return ranked.find(r => r.player_id === playerId) || {
         rank: ranked.length + 1,
@@ -217,7 +324,7 @@ function recordMatchWin(playerId, nickname, streakVal = 1) {
     };
 }
 
-function recordCampaignStage(playerId, nickname, maxStageVal) {
+async function recordCampaignStage(playerId, nickname, maxStageVal) {
     if (!playerId) return null;
     const clampedStage = Math.max(0, Math.min(50, Math.floor(Number(maxStageVal || 0))));
     const rec = getOrCreatePlayerRecord(playerId, nickname);
@@ -228,9 +335,10 @@ function recordCampaignStage(playerId, nickname, maxStageVal) {
     if (acc) {
         acc.max_stage = rec.max_stage;
         rec.is_member = true;
+        await persistAccountRow(acc);
     }
+    await persistLeaderboardRow(rec);
 
-    savePersistentState();
     return rec;
 }
 
@@ -305,9 +413,10 @@ const server = http.createServer(async (req, res) => {
             };
 
             persistentState.accountsByUsername[uKey] = account;
-            syncAccountToPlayerRecord(account);
+            const rec = syncAccountToPlayerRecord(account);
             const token = createAuthToken(uKey);
-            savePersistentState();
+            await persistAccountRow(account);
+            if (rec) await persistLeaderboardRow(rec);
 
             return sendJson(res, 200, {
                 account: serializeAccount(account),
@@ -337,9 +446,10 @@ const server = http.createServer(async (req, res) => {
                 return sendJson(res, 401, { error: 'Kullanici adi veya sifre hatali.' });
             }
 
-            syncAccountToPlayerRecord(account);
+            const rec = syncAccountToPlayerRecord(account);
             const token = createAuthToken(uKey);
-            savePersistentState();
+            await persistAccountRow(account);
+            if (rec) await persistLeaderboardRow(rec);
 
             return sendJson(res, 200, {
                 account: serializeAccount(account),
@@ -358,8 +468,9 @@ const server = http.createServer(async (req, res) => {
 
             if (account) {
                 account.bio = cleanBio;
-                syncAccountToPlayerRecord(account);
-                savePersistentState();
+                const rec = syncAccountToPlayerRecord(account);
+                await persistAccountRow(account);
+                if (rec) await persistLeaderboardRow(rec);
                 return sendJson(res, 200, {
                     account: serializeAccount(account),
                     token
@@ -372,7 +483,7 @@ const server = http.createServer(async (req, res) => {
                 if (rec) {
                     rec.bio = cleanBio;
                     rec.updated_at = Date.now();
-                    savePersistentState();
+                    await persistLeaderboardRow(rec);
                     return sendJson(res, 200, {
                         profile: {
                             player_id: rec.player_id,
@@ -398,8 +509,9 @@ const server = http.createServer(async (req, res) => {
         if (!account) {
             return sendJson(res, 200, { verified: false, account: null });
         }
-        syncAccountToPlayerRecord(account);
-        savePersistentState();
+        const rec = syncAccountToPlayerRecord(account);
+        await persistAccountRow(account);
+        if (rec) await persistLeaderboardRow(rec);
         return sendJson(res, 200, {
             verified: true,
             account: serializeAccount(account)
@@ -445,7 +557,7 @@ const server = http.createServer(async (req, res) => {
             if (!playerId) {
                 return sendJson(res, 400, { error: 'playerId gerekli.' });
             }
-            const rec = recordCampaignStage(playerId, nickname, maxStage);
+            const rec = await recordCampaignStage(playerId, nickname, maxStage);
             const { account } = resolveAccountFromRequest(req, { playerId });
             return sendJson(res, 200, {
                 ok: true,
@@ -774,7 +886,7 @@ function destroyMatch(matchId) {
 }
 
 wss.on('connection', (ws) => {
-    ws.on('message', (raw) => {
+    ws.on('message', async (raw) => {
         let msg;
         try {
             msg = JSON.parse(String(raw));
@@ -792,13 +904,14 @@ wss.on('connection', (ws) => {
                     if (rec) {
                         rec.bio = ws.playerBio;
                         rec.updated_at = Date.now();
+                        await persistLeaderboardRow(rec);
                     }
                     const acc = Object.values(persistentState.accountsByUsername).find(a => a.player_id === ws.playerId);
                     if (acc) {
                         acc.bio = ws.playerBio;
                         acc.username = ws.playerName;
+                        await persistAccountRow(acc);
                     }
-                    savePersistentState();
                 }
             }
             if (ws.matchId && activeMatches.has(ws.matchId)) {
@@ -1006,7 +1119,7 @@ wss.on('connection', (ws) => {
             if (!m.scoredWinner && msg.winnerRole && m.players[msg.winnerRole]) {
                 m.scoredWinner = true;
                 const wPlayer = m.players[msg.winnerRole];
-                const standing = recordMatchWin(wPlayer.playerId, wPlayer.name, msg.streak || 1);
+                const standing = await recordMatchWin(wPlayer.playerId, wPlayer.name, msg.streak || 1);
                 if (standing && wPlayer.ws) {
                     safeSend(wPlayer.ws, {
                         type: 'leaderboard_updated',
@@ -1068,6 +1181,8 @@ wss.on('connection', (ws) => {
     });
 });
 
-server.listen(PORT, () => {
-    console.log(`STICK BLAST sunucusu http://localhost:${PORT} adresinde calisiyor.`);
+loadPersistentState().then(() => {
+    server.listen(PORT, () => {
+        console.log(`STICK BLAST sunucusu http://localhost:${PORT} adresinde calisiyor.`);
+    });
 });
