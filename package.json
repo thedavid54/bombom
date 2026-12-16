@@ -1,7 +1,7 @@
 {
   "name": "stick-blast",
-  "version": "1.0.0",
-  "description": "STICK BLAST online VS game server",
+  "version": "1.1.0",
+  "description": "STICK BLAST online VS game server with ready lobby and persistent leaderboard",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
