@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stick-blast-v3';
+const CACHE_NAME = 'stick-blast-v4';
 const ASSETS = ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
