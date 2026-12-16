@@ -1198,6 +1198,90 @@
             outline: none;
         }
 
+        #dancing-stickmen-stage {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 28px;
+            padding: 8px 10px 4px 10px;
+            min-height: 76px;
+        }
+
+        .dance-fighter {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .dance-svg {
+            width: 54px;
+            height: 62px;
+            overflow: visible;
+            transform-origin: 27px 56px;
+            animation: stickDanceBounce 0.56s ease-in-out infinite alternate;
+        }
+
+        .dance-fighter.right .dance-svg {
+            animation-delay: 0.28s;
+        }
+
+        .dance-arm-l {
+            transform-box: fill-box;
+            transform-origin: right top;
+            animation: armWaveLeft 0.56s ease-in-out infinite alternate;
+        }
+
+        .dance-arm-r {
+            transform-box: fill-box;
+            transform-origin: left top;
+            animation: armWaveRight 0.56s ease-in-out infinite alternate;
+        }
+
+        .dance-leg-l {
+            transform-box: fill-box;
+            transform-origin: top center;
+            animation: legKickLeft 0.56s ease-in-out infinite alternate;
+        }
+
+        .dance-leg-r {
+            transform-box: fill-box;
+            transform-origin: top center;
+            animation: legKickRight 0.56s ease-in-out infinite alternate;
+        }
+
+        @keyframes stickDanceBounce {
+            0% { transform: translateY(0px) rotate(-4deg); }
+            100% { transform: translateY(-6px) rotate(4deg); }
+        }
+
+        @keyframes armWaveLeft {
+            0% { transform: rotate(26deg); }
+            100% { transform: rotate(-34deg); }
+        }
+
+        @keyframes armWaveRight {
+            0% { transform: rotate(-26deg); }
+            100% { transform: rotate(34deg); }
+        }
+
+        @keyframes legKickLeft {
+            0% { transform: rotate(-18deg); }
+            100% { transform: rotate(22deg); }
+        }
+
+        @keyframes legKickRight {
+            0% { transform: rotate(22deg); }
+            100% { transform: rotate(-18deg); }
+        }
+
+        .dance-tag {
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            color: #94a3b8;
+        }
+
         .lobby-box {
             display: none;
             flex-direction: column;
@@ -1458,6 +1542,34 @@
             <input type="text" id="nick-input" placeholder="Takma Adın (Nickname)" maxlength="12">
             <div id="status-msg"></div>
 
+            <div id="dancing-stickmen-stage">
+                <div class="dance-fighter left">
+                    <svg class="dance-svg" viewBox="0 0 54 62">
+                        <circle cx="27" cy="11" r="7" fill="#090d16" stroke="#38bdf8" stroke-width="3" />
+                        <line x1="27" y1="18" x2="27" y2="38" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+                        <line class="dance-arm-l" x1="27" y1="22" x2="12" y2="31" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round" />
+                        <line class="dance-arm-r" x1="27" y1="22" x2="42" y2="15" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round" />
+                        <line class="dance-leg-l" x1="27" y1="38" x2="17" y2="55" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+                        <line class="dance-leg-r" x1="27" y1="38" x2="37" y2="55" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+                    </svg>
+                    <span class="dance-tag" style="color:#38bdf8;">SEN</span>
+                </div>
+
+                <div style="font-size:11px; font-weight:900; color:#fbbf24; letter-spacing:0.6px;">🎶 VS</div>
+
+                <div class="dance-fighter right">
+                    <svg class="dance-svg" viewBox="0 0 54 62">
+                        <circle cx="27" cy="11" r="7" fill="#090d16" stroke="#fb7185" stroke-width="3" />
+                        <line x1="27" y1="18" x2="27" y2="38" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+                        <line class="dance-arm-l" x1="27" y1="22" x2="12" y2="15" stroke="#fb7185" stroke-width="3.2" stroke-linecap="round" />
+                        <line class="dance-arm-r" x1="27" y1="22" x2="42" y2="31" stroke="#fb7185" stroke-width="3.2" stroke-linecap="round" />
+                        <line class="dance-leg-l" x1="27" y1="38" x2="17" y2="55" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+                        <line class="dance-leg-r" x1="27" y1="38" x2="37" y2="55" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+                    </svg>
+                    <span class="dance-tag" style="color:#fb7185;" id="dance-opp-label">RAKİP</span>
+                </div>
+            </div>
+
             <div class="lobby-box" id="ready-lobby-box">
                 <div class="lobby-top-row">
                     <span style="color:#38bdf8; letter-spacing:0.6px;">DÜELLO LOBİSİ</span>
@@ -1644,6 +1756,14 @@ let lobbyPlayerMeta = {
     p1: { name: 'Oyuncu 1', playerId: '', isMember: false, bio: '' },
     p2: { name: 'Oyuncu 2', playerId: '', isMember: false, bio: '' }
 };
+
+function setDancingStickmenVisible(show, oppLabel = 'RAKİP') {
+    const stage = document.getElementById('dancing-stickmen-stage');
+    const lbl = document.getElementById('dance-opp-label');
+    if (!stage) return;
+    if (lbl) lbl.innerText = oppLabel || 'RAKİP';
+    stage.style.display = show ? 'flex' : 'none';
+}
 
 function readBioCache() {
     try {
@@ -2233,6 +2353,7 @@ function startCampaignStage(stageNum) {
     playSfx('ui_primary');
     closeStageSelect();
     hideReadyLobby();
+    setDancingStickmenVisible(false);
     gameMode = 'campaign';
     currentCampaignStage = Math.max(1, Math.min(50, stageNum));
     const cfg = getCampaignStageConfig(currentCampaignStage);
@@ -2683,6 +2804,9 @@ function showReadyLobby(p1Name, p2Name, p1Ready, p2Ready, myReady, lobbyTimeLeft
         lobbyPlayerMeta.p1.name = p1Name || 'Oyuncu 1';
         lobbyPlayerMeta.p2.name = p2Name || 'Oyuncu 2';
     }
+
+    const oppName = onlineRole === 'p1' ? lobbyPlayerMeta.p2.name : lobbyPlayerMeta.p1.name;
+    setDancingStickmenVisible(true, oppName || 'RAKİP');
 
     const lobbyBox = document.getElementById('ready-lobby-box');
     lobbyBox.style.display = 'flex';
@@ -3871,6 +3995,7 @@ function stopSearchTimer() {
 function startSearchTimer() {
     stopSearchTimer();
     searchElapsedSec = 0;
+    setDancingStickmenVisible(true, 'RAKİP');
     document.getElementById('status-msg').innerText = 'Rakip aranıyor... (0s)';
     searchTimerInterval = setInterval(() => {
         searchElapsedSec++;
@@ -3881,6 +4006,7 @@ function startSearchTimer() {
 function openMenu() {
     stopSearchTimer();
     hideReadyLobby();
+    setDancingStickmenVisible(false);
     sessionStorage.removeItem(RECONNECT_KEY);
     if (socket) { socket.close(); socket = null; }
     clearInterval(localTimerInterval);
@@ -3899,6 +4025,7 @@ function openMenu() {
 
 function startOffline(mode) {
     hideReadyLobby();
+    setDancingStickmenVisible(false);
     activeStageConfig = null;
     gameMode = mode;
     const myName = getNickname();
@@ -3945,6 +4072,7 @@ function createInviteLink() {
             bio: currentMember?.bio || '',
             authToken: getAuthToken()
         }));
+        setDancingStickmenVisible(true, 'ARKADAŞ');
         document.getElementById('status-msg').innerHTML = `Davet linki kopyalandı! Arkadaşın katıldığında Hazırım lobisi açılır.<br><span style="color:#38bdf8;font-size:11px;">${inviteUrl}</span>`;
     });
 }
@@ -3961,12 +4089,14 @@ function joinInvitedRoom(code) {
             bio: currentMember?.bio || '',
             authToken: getAuthToken()
         }));
+        setDancingStickmenVisible(true, 'ARKADAŞ');
     });
 }
 
 function cancelWaiting() {
     stopSearchTimer();
     hideReadyLobby();
+    setDancingStickmenVisible(false);
     if (socket) {
         socket.send(JSON.stringify({ type: 'cancel_search' }));
         socket.close();
@@ -3982,6 +4112,7 @@ function connectSocket(onOpenCallback, isReconnect = false) {
     if (!isReconnect) {
         document.getElementById('main-buttons').style.display = 'none';
         document.getElementById('cancel-wait-btn').style.display = 'block';
+        setDancingStickmenVisible(true, 'RAKİP');
         document.getElementById('status-msg').innerText = 'Online sunucuya bağlanılıyor...';
     }
 
@@ -4012,6 +4143,7 @@ function connectSocket(onOpenCallback, isReconnect = false) {
     socket.onerror = () => {
         stopSearchTimer();
         hideReadyLobby();
+        setDancingStickmenVisible(false);
         if (!isReconnect) {
             document.getElementById('status-msg').innerText = 'Online sunucuya ulaşılamadı. Bota karşı veya 50 Bölüm Macera oynayabilirsin.';
             document.getElementById('main-buttons').style.display = 'flex';
@@ -4024,6 +4156,7 @@ function connectSocket(onOpenCallback, isReconnect = false) {
             startSearchTimer();
         } else if (msg.type === 'waiting_room') {
             onlineRole = msg.role;
+            setDancingStickmenVisible(true, 'ARKADAŞ');
         } else if (msg.type === 'lobby_state') {
             stopSearchTimer();
             onlineRole = msg.yourRole || onlineRole;
@@ -4037,12 +4170,14 @@ function connectSocket(onOpenCallback, isReconnect = false) {
         } else if (msg.type === 'error') {
             stopSearchTimer();
             hideReadyLobby();
+            setDancingStickmenVisible(false);
             document.getElementById('status-msg').innerText = msg.message;
             document.getElementById('main-buttons').style.display = 'flex';
             document.getElementById('cancel-wait-btn').style.display = 'none';
         } else if (msg.type === 'match_start') {
             stopSearchTimer();
             hideReadyLobby();
+            setDancingStickmenVisible(false);
             const p1Data = msg.players.find(p => p.role === 'p1');
             const p2Data = msg.players.find(p => p.role === 'p2');
             onlineRole = msg.yourRole || onlineRole;
