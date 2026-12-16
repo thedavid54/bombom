@@ -293,22 +293,9 @@
             z-index: 4;
         }
 
-        #live-power-readout {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 11px;
-            font-weight: 900;
-            color: #ffffff;
-            text-shadow: 0 1px 4px rgba(0,0,0,0.9);
-            z-index: 5;
-        }
-
         .groups-grid {
             display: grid;
-            grid-template-columns: 1fr 1.25fr;
+            grid-template-columns: 1fr 1fr;
             gap: 8px;
         }
 
@@ -334,20 +321,14 @@
         .chip-row-2 {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 4px;
-        }
-
-        .chip-row-3 {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 4px;
+            gap: 5px;
         }
 
         .chip {
             background: rgba(30, 41, 59, 0.92);
             border: 1px solid var(--panel-border);
             color: #e2e8f0;
-            padding: 7px 4px;
+            padding: 7px 5px;
             border-radius: 8px;
             font-size: 10px;
             font-weight: 700;
@@ -385,15 +366,15 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             padding-top: 2px;
         }
 
         .dpad {
             display: grid;
-            grid-template-columns: repeat(3, 52px);
-            grid-template-rows: repeat(2, 46px);
-            gap: 6px;
+            grid-template-columns: repeat(3, 50px);
+            grid-template-rows: repeat(2, 45px);
+            gap: 5px;
         }
 
         .pad-btn {
@@ -405,6 +386,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            cursor: pointer;
         }
 
         .pad-btn:active {
@@ -426,8 +408,8 @@
         }
 
         #angle-canvas {
-            width: 82px;
-            height: 82px;
+            width: 78px;
+            height: 78px;
             border-radius: 50%;
             background: radial-gradient(circle, #0f172a 60%, #020617 100%);
             border: 1.5px solid rgba(255,255,255,0.18);
@@ -440,25 +422,107 @@
             color: #94a3b8;
         }
 
-        #fire-btn {
-            width: 92px;
-            height: 92px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #f43f5e 0%, #be123c 100%);
-            border: 3px solid rgba(255, 255, 255, 0.3);
-            color: white;
+        /* ATEŞ GRUBU: POWER BUTONU + KIZGINLIK HALKALI ATEŞ */
+        .fire-cluster {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .power-side-btn {
+            background: rgba(251, 191, 36, 0.14);
+            border: 1.5px solid rgba(251, 191, 36, 0.45);
+            color: #fde68a;
+            border-radius: 14px;
+            padding: 10px 8px;
+            font-size: 10px;
             font-weight: 900;
-            font-size: 15px;
-            letter-spacing: 1.5px;
-            box-shadow: 0 6px 20px rgba(244, 63, 94, 0.45);
+            line-height: 1.2;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.12s ease, background 0.2s ease;
+        }
+
+        .power-side-btn.ready {
+            background: rgba(244, 63, 94, 0.3);
+            border-color: #fb7185;
+            color: #ffffff;
+            animation: powerPulse 0.7s infinite alternate;
+        }
+
+        .power-side-btn.armed {
+            background: rgba(251, 191, 36, 0.4);
+            border-color: #fbbf24;
+            color: #ffffff;
+            box-shadow: 0 0 12px rgba(251, 191, 36, 0.7);
+        }
+
+        .power-side-btn:disabled {
+            opacity: 0.32;
+            pointer-events: none;
+            animation: none;
+        }
+
+        @keyframes powerPulse {
+            0% { transform: scale(1); box-shadow: 0 0 5px rgba(251, 113, 133, 0.45); }
+            100% { transform: scale(1.07); box-shadow: 0 0 14px rgba(251, 113, 133, 0.95); }
+        }
+
+        .fire-wrap {
+            position: relative;
+            width: 102px;
+            height: 102px;
             display: flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
         }
 
+        #rage-ring {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: conic-gradient(
+                #fb923c 0deg,
+                #f43f5e var(--rage-deg, 0deg),
+                rgba(255, 255, 255, 0.1) var(--rage-deg, 0deg) 360deg
+            );
+            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6.5px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6.5px));
+            pointer-events: none;
+        }
+
+        #fire-btn {
+            position: relative;
+            z-index: 2;
+            width: 84px;
+            height: 84px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #f43f5e 0%, #be123c 100%);
+            border: 2.5px solid rgba(255, 255, 255, 0.32);
+            color: white;
+            font-weight: 900;
+            font-size: 14px;
+            letter-spacing: 1.2px;
+            box-shadow: 0 6px 20px rgba(244, 63, 94, 0.45);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            line-height: 1.15;
+            cursor: pointer;
+        }
+
         #fire-btn:active {
             transform: scale(0.93);
+        }
+
+        #rage-sub-label {
+            font-size: 8.5px;
+            font-weight: 800;
+            color: #fde68a;
+            margin-top: 2px;
         }
 
         .overlay-modal {
@@ -567,7 +631,7 @@
             </div>
             <div class="hp-row">
                 <div class="hp-track"><div id="p1-hp-fill" class="hp-fill"></div></div>
-                <button class="heal-mini-btn" id="heal-p1" onclick="useHeal('p1')">✚ +25</button>
+                <button class="heal-mini-btn" id="heal-p1" onclick="playSfx('heal_use'); useHeal('p1')">✚ +25</button>
             </div>
         </div>
 
@@ -575,7 +639,7 @@
             <div id="turn-text">HAZIR</div>
             <div class="sys-btns">
                 <button class="icon-btn" id="sound-btn" onclick="toggleSound()">🔊</button>
-                <button class="icon-btn" onclick="openMenu()">☰</button>
+                <button class="icon-btn" onclick="playSfx('ui_back'); openMenu()">☰</button>
             </div>
         </div>
 
@@ -585,7 +649,7 @@
                 <span class="p-name" style="color:var(--accent-red);" id="p2-label">P2</span>
             </div>
             <div class="hp-row">
-                <button class="heal-mini-btn" id="heal-p2" onclick="useHeal('p2')" style="display:none;">✚ +25</button>
+                <button class="heal-mini-btn" id="heal-p2" onclick="playSfx('heal_use'); useHeal('p2')" style="display:none;">✚ +25</button>
                 <div class="hp-track"><div id="p2-hp-fill" class="hp-fill"></div></div>
             </div>
         </div>
@@ -612,7 +676,6 @@
                 <div id="prev-power-marker"></div>
                 <div id="prev-power-badge">ÖNCEKİ 0</div>
                 <div id="power-fill"></div>
-                <div id="live-power-readout">HIZ: 0</div>
             </div>
         </div>
 
@@ -627,10 +690,9 @@
 
             <div class="group-card">
                 <div class="group-title">YETENEKLER</div>
-                <div class="chip-row-3">
+                <div class="chip-row-2">
                     <button class="chip" id="sk-plane" onclick="togglePlaneSkill()">➤ Uçak (3T)</button>
                     <button class="chip" id="sk-stealth" onclick="activateStealth()">👻 Görünmez</button>
-                    <button class="chip" id="sk-reset" onclick="clearTurnSelections()">↺ Normal</button>
                 </div>
             </div>
         </div>
@@ -648,7 +710,18 @@
                 <div class="dial-sub">ENERJİ: <span id="fuel-val" style="color:#34d399;">100%</span></div>
             </div>
 
-            <button id="fire-btn">ATEŞ</button>
+            <div class="fire-cluster">
+                <button class="power-side-btn" id="power-trigger-btn" onclick="activatePowerBoost()" disabled>
+                    ⚡<br>POWER<br><span id="power-btn-pct">0%</span>
+                </button>
+                <div class="fire-wrap">
+                    <div id="rage-ring"></div>
+                    <button id="fire-btn">
+                        <span>ATEŞ</span>
+                        <span id="rage-sub-label">KIZGIN 0%</span>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -728,6 +801,9 @@ let shakeIntensity = 0;
 let lastShotPower = { p1: null, p2: null };
 let lastShotAngle = { p1: null, p2: null };
 
+let rage = { p1: 0, p2: 0 };
+let powerArmed = { p1: false, p2: false };
+
 const urlParams = new URLSearchParams(window.location.search);
 const invitedRoomCode = urlParams.get('room');
 
@@ -743,6 +819,7 @@ window.addEventListener('DOMContentLoaded', () => {
         `;
     }
     drawAngleDial(45, 1, null);
+    updateRageAndPowerUI();
 });
 
 function getNickname() {
@@ -851,10 +928,13 @@ let soundEnabled = true;
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
 let lastStepSoundTime = 0;
+let lastChargeSoundTime = 0;
 
 function initAudio() {
     if (!audioCtx) audioCtx = new AudioCtx();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+    }
 }
 
 function toggleSound() {
@@ -863,103 +943,117 @@ function toggleSound() {
     if (soundEnabled) playSfx('sound_on');
 }
 
-function playSfx(kind) {
+function playSfx(kind, chargeRatio = 0) {
     if (!soundEnabled) return;
     initAudio();
-    const now = audioCtx.currentTime;
+    if (!audioCtx) return;
 
+    const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.connect(gain);
     gain.connect(audioCtx.destination);
 
     switch (kind) {
+        case 'charge_tick': {
+            const clamped = Math.max(0, Math.min(1, chargeRatio));
+            const startFreq = 180 + clamped * 560;
+            const endFreq = 240 + clamped * 680;
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(startFreq, now);
+            osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.065);
+            gain.gain.setValueAtTime(0.08 + clamped * 0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+            osc.start(now); osc.stop(now + 0.07);
+            break;
+        }
+
+        case 'power_on':
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(1040, now + 0.22);
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.start(now); osc.stop(now + 0.24);
+            break;
+
         case 'digger_on':
             osc.type = 'sawtooth';
             osc.frequency.setValueAtTime(210, now);
-            osc.frequency.exponentialRampToValueAtTime(420, now + 0.11);
-            gain.gain.setValueAtTime(0.14, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-            osc.start(now); osc.stop(now + 0.12);
+            osc.frequency.exponentialRampToValueAtTime(420, now + 0.12);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            osc.start(now); osc.stop(now + 0.13);
             break;
 
         case 'ice_on':
             osc.type = 'sine';
             osc.frequency.setValueAtTime(1180, now);
-            osc.frequency.exponentialRampToValueAtTime(1760, now + 0.14);
-            gain.gain.setValueAtTime(0.14, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-            osc.start(now); osc.stop(now + 0.15);
+            osc.frequency.exponentialRampToValueAtTime(1760, now + 0.15);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            osc.start(now); osc.stop(now + 0.16);
             break;
 
         case 'plane_on':
             osc.type = 'triangle';
             osc.frequency.setValueAtTime(280, now);
-            osc.frequency.exponentialRampToValueAtTime(640, now + 0.16);
-            gain.gain.setValueAtTime(0.15, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-            osc.start(now); osc.stop(now + 0.17);
+            osc.frequency.exponentialRampToValueAtTime(640, now + 0.17);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.start(now); osc.stop(now + 0.18);
             break;
 
         case 'stealth_on':
             osc.type = 'sine';
             osc.frequency.setValueAtTime(740, now);
             osc.frequency.exponentialRampToValueAtTime(260, now + 0.22);
-            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.setValueAtTime(0.18, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
             osc.start(now); osc.stop(now + 0.23);
-            break;
-
-        case 'reset_on':
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(500, now);
-            osc.frequency.exponentialRampToValueAtTime(360, now + 0.07);
-            gain.gain.setValueAtTime(0.1, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-            osc.start(now); osc.stop(now + 0.08);
             break;
 
         case 'heal_use':
             osc.type = 'triangle';
             osc.frequency.setValueAtTime(440, now);
             osc.frequency.exponentialRampToValueAtTime(880, now + 0.24);
-            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.setValueAtTime(0.2, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
             osc.start(now); osc.stop(now + 0.25);
             break;
 
         case 'move_step':
             osc.type = 'triangle';
-            osc.frequency.setValueAtTime(145, now);
-            osc.frequency.exponentialRampToValueAtTime(82, now + 0.055);
-            gain.gain.setValueAtTime(0.09, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-            osc.start(now); osc.stop(now + 0.06);
+            osc.frequency.setValueAtTime(155, now);
+            osc.frequency.exponentialRampToValueAtTime(88, now + 0.06);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+            osc.start(now); osc.stop(now + 0.065);
             break;
 
         case 'angle_tick':
             osc.type = 'sine';
             osc.frequency.setValueAtTime(860, now);
-            osc.frequency.exponentialRampToValueAtTime(980, now + 0.035);
-            gain.gain.setValueAtTime(0.06, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-            osc.start(now); osc.stop(now + 0.04);
+            osc.frequency.exponentialRampToValueAtTime(980, now + 0.04);
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+            osc.start(now); osc.stop(now + 0.045);
             break;
 
         case 'fire_normal':
             osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(320, now);
-            osc.frequency.exponentialRampToValueAtTime(110, now + 0.2);
-            gain.gain.setValueAtTime(0.18, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
-            osc.start(now); osc.stop(now + 0.21);
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(110, now + 0.22);
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+            osc.start(now); osc.stop(now + 0.23);
             break;
 
         case 'fire_digger':
             osc.type = 'square';
             osc.frequency.setValueAtTime(190, now);
             osc.frequency.exponentialRampToValueAtTime(75, now + 0.24);
-            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.setValueAtTime(0.18, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
             osc.start(now); osc.stop(now + 0.25);
             break;
@@ -968,7 +1062,7 @@ function playSfx(kind) {
             osc.type = 'sine';
             osc.frequency.setValueAtTime(1320, now);
             osc.frequency.exponentialRampToValueAtTime(460, now + 0.22);
-            gain.gain.setValueAtTime(0.17, now);
+            gain.gain.setValueAtTime(0.2, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
             osc.start(now); osc.stop(now + 0.23);
             break;
@@ -977,7 +1071,7 @@ function playSfx(kind) {
             osc.type = 'triangle';
             osc.frequency.setValueAtTime(360, now);
             osc.frequency.exponentialRampToValueAtTime(780, now + 0.24);
-            gain.gain.setValueAtTime(0.17, now);
+            gain.gain.setValueAtTime(0.2, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
             osc.start(now); osc.stop(now + 0.25);
             break;
@@ -985,17 +1079,17 @@ function playSfx(kind) {
         case 'ui_primary':
             osc.type = 'triangle';
             osc.frequency.setValueAtTime(520, now);
-            osc.frequency.exponentialRampToValueAtTime(780, now + 0.11);
-            gain.gain.setValueAtTime(0.14, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-            osc.start(now); osc.stop(now + 0.12);
+            osc.frequency.exponentialRampToValueAtTime(780, now + 0.12);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            osc.start(now); osc.stop(now + 0.13);
             break;
 
         case 'ui_invite':
             osc.type = 'sine';
             osc.frequency.setValueAtTime(587, now);
             osc.frequency.exponentialRampToValueAtTime(880, now + 0.16);
-            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.setValueAtTime(0.16, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
             osc.start(now); osc.stop(now + 0.17);
             break;
@@ -1003,10 +1097,10 @@ function playSfx(kind) {
         case 'ui_mode':
             osc.type = 'square';
             osc.frequency.setValueAtTime(420, now);
-            osc.frequency.exponentialRampToValueAtTime(600, now + 0.09);
-            gain.gain.setValueAtTime(0.09, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-            osc.start(now); osc.stop(now + 0.1);
+            osc.frequency.exponentialRampToValueAtTime(600, now + 0.1);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            osc.start(now); osc.stop(now + 0.11);
             break;
 
         case 'ui_back':
@@ -1014,10 +1108,10 @@ function playSfx(kind) {
         default:
             osc.type = 'sine';
             osc.frequency.setValueAtTime(640, now);
-            osc.frequency.exponentialRampToValueAtTime(480, now + 0.08);
-            gain.gain.setValueAtTime(0.11, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-            osc.start(now); osc.stop(now + 0.09);
+            osc.frequency.exponentialRampToValueAtTime(480, now + 0.09);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+            osc.start(now); osc.stop(now + 0.1);
             break;
     }
 }
@@ -1025,6 +1119,8 @@ function playSfx(kind) {
 function playExplosionSound() {
     if (!soundEnabled) return;
     initAudio();
+    if (!audioCtx) return;
+
     const bufferSize = audioCtx.sampleRate * 0.4;
     const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -1036,7 +1132,7 @@ function playExplosionSound() {
     filter.frequency.setValueAtTime(420, audioCtx.currentTime);
     filter.frequency.exponentialRampToValueAtTime(45, audioCtx.currentTime + 0.4);
     const gain = audioCtx.createGain();
-    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.32, audioCtx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
     noise.connect(filter);
     filter.connect(gain);
@@ -1076,6 +1172,21 @@ function addFloatingText(x, y, text, color) {
     floatingTexts.push({ x, y, text, color, life: 1 });
 }
 
+function isHiddenFromMe(unit) {
+    if (!unit || !unit.isInvisible) return false;
+    if (gameMode === 'online') {
+        return unit.id !== onlineRole;
+    }
+    if (gameMode === 'bot') {
+        return unit.id === 'p2';
+    }
+    if (gameMode === 'local2p') {
+        const viewerId = turn === 'animating' ? lastShooter : turn;
+        return unit.id !== viewerId;
+    }
+    return false;
+}
+
 class Stickman {
     constructor(id, x, color, glow, name) {
         this.id = id;
@@ -1111,12 +1222,16 @@ class Stickman {
     }
 
     draw() {
+        if (isHiddenFromMe(this)) {
+            return;
+        }
+
         ctx.save();
         if (this.isInvisible) {
             ctx.globalAlpha = 0.22;
         }
-        ctx.shadowColor = this.frozenTurns > 0 ? '#38bdf8' : this.glow;
-        ctx.shadowBlur = this.isInvisible ? 4 : 15;
+        ctx.shadowColor = this.frozenTurns > 0 ? '#38bdf8' : (powerArmed[this.id] ? '#fbbf24' : this.glow);
+        ctx.shadowBlur = this.isInvisible ? 4 : (powerArmed[this.id] ? 22 : 15);
 
         const footY = this.y;
         const hipY = footY - 22;
@@ -1175,7 +1290,7 @@ class Stickman {
         ctx.roundRect(-5, -4.5, 17, 9, 3);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = this.color;
+        ctx.fillStyle = powerArmed[this.id] ? '#fbbf24' : this.color;
         ctx.fillRect(10, -3, 3, 6);
         ctx.restore();
 
@@ -1196,8 +1311,11 @@ class Stickman {
         ctx.font = '700 13px Inter, sans-serif';
         ctx.fillStyle = 'rgba(255,255,255,0.85)';
         ctx.textAlign = 'center';
-        const statusTag = this.isInvisible ? ` (Görünmez ${this.invisibleTurns}T)` : '';
-        ctx.fillText(this.name + statusTag, this.x, headY - 19);
+        const tags = [];
+        if (this.isInvisible) tags.push(`Görünmez ${this.invisibleTurns}T`);
+        if (powerArmed[this.id]) tags.push('POWER +50%');
+        const tagText = tags.length ? ` (${tags.join(' • ')})` : '';
+        ctx.fillText(this.name + tagText, this.x, headY - 19);
 
         if (this.frozenTurns > 0) {
             ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
@@ -1214,8 +1332,8 @@ class Stickman {
             ctx.setLineDash([4, 6]);
             ctx.moveTo(handX + Math.cos(rad) * 15, handY - Math.sin(rad) * 15);
             ctx.lineTo(handX + Math.cos(rad) * 82, handY - Math.sin(rad) * 82);
-            ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = powerArmed[this.id] ? '#fbbf24' : 'rgba(251, 191, 36, 0.85)';
+            ctx.lineWidth = powerArmed[this.id] ? 2.6 : 2;
             ctx.stroke();
             ctx.setLineDash([]);
         }
@@ -1231,17 +1349,18 @@ class Stickman {
 }
 
 class Shell {
-    constructor(x, y, angle, power, ammoType, ownerId, isPlane = false) {
+    constructor(x, y, angle, power, ammoType, ownerId, isPlane = false, hasPowerBoost = false) {
         this.x = x;
         this.y = y;
         this.ownerId = ownerId;
         this.ammoType = ammoType;
         this.isPlane = isPlane;
+        this.hasPowerBoost = hasPowerBoost;
         const rad = (angle * Math.PI) / 180;
         const speed = power * POWER_TO_SPEED;
         this.vx = Math.cos(rad) * speed;
         this.vy = -Math.sin(rad) * speed;
-        this.radius = ammoType === 'digger' ? 8 : 6;
+        this.radius = ammoType === 'digger' ? 8 : (hasPowerBoost ? 7.5 : 6);
         this.trail = [];
     }
 
@@ -1256,22 +1375,22 @@ class Shell {
 
     draw() {
         const colorMap = { normal: '#fbbf24', digger: '#c084fc', ice: '#38bdf8' };
-        const c = this.isPlane ? '#34d399' : (colorMap[this.ammoType] || '#fbbf24');
+        const c = this.hasPowerBoost ? '#f43f5e' : (this.isPlane ? '#34d399' : (colorMap[this.ammoType] || '#fbbf24'));
 
         for (let i = 0; i < this.trail.length; i++) {
             const pt = this.trail[i];
             const ratio = i / this.trail.length;
             ctx.beginPath();
-            ctx.arc(pt.x, pt.y, this.radius * ratio * 0.8, 0, Math.PI * 2);
+            ctx.arc(pt.x, pt.y, this.radius * ratio * 0.85, 0, Math.PI * 2);
             ctx.fillStyle = c;
-            ctx.globalAlpha = ratio * 0.45;
+            ctx.globalAlpha = ratio * 0.5;
             ctx.fill();
             ctx.globalAlpha = 1;
         }
 
         ctx.save();
         ctx.shadowColor = c;
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = this.hasPowerBoost ? 22 : 14;
         ctx.beginPath();
         ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
         ctx.fillStyle = '#ffffff';
@@ -1280,15 +1399,76 @@ class Shell {
     }
 }
 
+function addRage(who, amount) {
+    if (!who) return;
+    rage[who] = Math.min(100, Math.max(0, (rage[who] || 0) + amount));
+    updateRageAndPowerUI();
+}
+
+function updateRageAndPowerUI() {
+    const ctrlId = getCurrentControllerId();
+    const curRage = Math.round(rage[ctrlId] || 0);
+    const isArmed = !!powerArmed[ctrlId];
+
+    const ringEl = document.getElementById('rage-ring');
+    const rageLabelEl = document.getElementById('rage-sub-label');
+    const powerBtn = document.getElementById('power-trigger-btn');
+    const powerPctEl = document.getElementById('power-btn-pct');
+
+    const deg = Math.round((curRage / 100) * 360);
+    ringEl.style.setProperty('--rage-deg', `${deg}deg`);
+
+    if (isArmed) {
+        rageLabelEl.innerText = 'POWER +50%';
+        powerBtn.disabled = true;
+        powerBtn.classList.remove('ready');
+        powerBtn.classList.add('armed');
+        powerPctEl.innerText = '+50%';
+    } else if (curRage >= 50) {
+        rageLabelEl.innerText = `KIZGIN ${curRage}%`;
+        powerBtn.disabled = false;
+        powerBtn.classList.add('ready');
+        powerBtn.classList.remove('armed');
+        powerPctEl.innerText = `${curRage}%`;
+    } else {
+        rageLabelEl.innerText = `KIZGIN ${curRage}%`;
+        powerBtn.disabled = true;
+        powerBtn.classList.remove('ready', 'armed');
+        powerPctEl.innerText = `${curRage}%`;
+    }
+}
+
+function activatePowerBoost() {
+    if (!canLocalControl()) return;
+    const ctrlId = getCurrentControllerId();
+    if ((rage[ctrlId] || 0) < 50 || powerArmed[ctrlId]) return;
+
+    rage[ctrlId] = 0;
+    powerArmed[ctrlId] = true;
+    playSfx('power_on');
+
+    const unit = ctrlId === 'p1' ? p1 : p2;
+    if (unit && !isHiddenFromMe(unit)) {
+        spawnParticles(unit.x, unit.y - 28, '#fbbf24', 24);
+        addFloatingText(unit.x, unit.y - 66, '⚡ POWER +50%!', '#fbbf24');
+    }
+
+    sendNet({ type: 'activate_power', player: ctrlId });
+    updateRageAndPowerUI();
+    syncUI();
+}
+
 function detonate(shell) {
-    const { x, y, ammoType } = shell;
+    const { x, y, ammoType, ownerId, hasPowerBoost } = shell;
+    const mult = hasPowerBoost ? 1.5 : 1.0;
+
     playExplosionSound();
-    shakeTime = 13;
-    shakeIntensity = ammoType === 'digger' ? 9 : 6;
+    shakeTime = hasPowerBoost ? 18 : 13;
+    shakeIntensity = (ammoType === 'digger' ? 9 : 6) * mult;
 
     const radius = ammoType === 'digger' ? 86 : (ammoType === 'ice' ? 48 : 52);
-    const pColor = ammoType === 'digger' ? '#c084fc' : (ammoType === 'ice' ? '#38bdf8' : '#fbbf24');
-    spawnParticles(x, y, pColor, 26);
+    const pColor = hasPowerBoost ? '#f43f5e' : (ammoType === 'digger' ? '#c084fc' : (ammoType === 'ice' ? '#38bdf8' : '#fbbf24'));
+    spawnParticles(x, y, pColor, hasPowerBoost ? 36 : 26);
 
     for (let i = Math.floor(x - radius); i <= Math.floor(x + radius); i++) {
         if (i >= 0 && i < W) {
@@ -1298,6 +1478,7 @@ function detonate(shell) {
         }
     }
 
+    let hitAnyTarget = false;
     [p1, p2].forEach(unit => {
         const hitY = unit.y - 26;
         const dist = Math.hypot(unit.x - x, hitY - y);
@@ -1306,17 +1487,24 @@ function detonate(shell) {
             if (ammoType === 'ice') {
                 unit.frozenTurns = 1;
                 addFloatingText(unit.x, unit.y - 64, 'DONDU! ❄️', '#38bdf8');
+                addRage(unit.id, 15);
             } else {
                 const baseDmg = ammoType === 'digger' ? 24 : 40;
-                const dmg = Math.round(ratio * baseDmg);
+                const dmg = Math.round(ratio * baseDmg * mult);
                 if (dmg > 0) {
+                    hitAnyTarget = true;
                     unit.hp = Math.max(0, unit.hp - dmg);
-                    addFloatingText(unit.x, unit.y - 64, `-${dmg}`, '#fb7185');
+                    addRage(unit.id, Math.max(12, Math.round(dmg * 0.9)));
+                    addFloatingText(unit.x, unit.y - 64, hasPowerBoost ? `-${dmg} ⚡` : `-${dmg}`, hasPowerBoost ? '#fbbf24' : '#fb7185');
                     syncUI();
                 }
             }
         }
     });
+
+    if (ownerId) {
+        addRage(ownerId, hitAnyTarget ? 18 : 10);
+    }
 }
 
 let p1, p2;
@@ -1436,9 +1624,23 @@ function connectSocket(onOpenCallback) {
             const target = msg.player === 'p1' ? p1 : p2;
             target.invisibleTurns = msg.invisibleTurns || 2;
             playSfx('stealth_on');
-            spawnParticles(target.x, target.y - 25, '#94a3b8', 18);
-            addFloatingText(target.x, target.y - 60, `GÖRÜNMEZ (${target.invisibleTurns}T) 👻`, '#cbd5e1');
+            if (!isHiddenFromMe(target)) {
+                spawnParticles(target.x, target.y - 25, '#94a3b8', 18);
+                addFloatingText(target.x, target.y - 60, `GÖRÜNMEZ (${target.invisibleTurns}T) 👻`, '#cbd5e1');
+            }
             refreshActionButtonsUI();
+            syncUI();
+        } else if (msg.type === 'activate_power') {
+            const who = msg.player;
+            rage[who] = 0;
+            powerArmed[who] = true;
+            playSfx('power_on');
+            const unit = who === 'p1' ? p1 : p2;
+            if (unit && !isHiddenFromMe(unit)) {
+                spawnParticles(unit.x, unit.y - 28, '#fbbf24', 24);
+                addFloatingText(unit.x, unit.y - 66, '⚡ POWER +50%!', '#fbbf24');
+            }
+            updateRageAndPowerUI();
             syncUI();
         } else if (msg.type === 'use_heal') {
             const target = msg.player === 'p1' ? p1 : p2;
@@ -1449,11 +1651,17 @@ function connectSocket(onOpenCallback) {
             healUsedTotal[msg.player] = true;
             const gained = Math.max(0, target.hp - prevHp);
             playSfx('heal_use');
-            spawnParticles(target.x, target.y - 25, '#34d399', 22);
-            addFloatingText(target.x, target.y - 60, `+${gained || 25} CAN`, '#34d399');
+            if (!isHiddenFromMe(target)) {
+                spawnParticles(target.x, target.y - 25, '#34d399', 22);
+                addFloatingText(target.x, target.y - 60, `+${gained || 25} CAN`, '#34d399');
+            }
             refreshActionButtonsUI();
             syncUI();
         } else if (msg.type === 'fire') {
+            if (msg.powerBoost) {
+                powerArmed[msg.shooter] = true;
+                rage[msg.shooter] = 0;
+            }
             launchShot(msg.shooter, msg.shotPower, msg.ammo, msg.isPlane);
         } else if (msg.type === 'next_turn') {
             applyTurnTransition(msg.turn, msg.wind, msg.crate, msg.state);
@@ -1532,6 +1740,8 @@ function refreshActionButtonsUI() {
         stealthBtn.classList.remove('active');
         stealthBtn.disabled = false;
     }
+
+    updateRageAndPowerUI();
 }
 
 function toggleSpecialAmmo(type) {
@@ -1543,7 +1753,7 @@ function toggleSpecialAmmo(type) {
 
     if (selectedSpecialAmmo === type) {
         selectedSpecialAmmo = null;
-        playSfx('reset_on');
+        playSfx('ui_back');
     } else {
         selectedSpecialAmmo = type;
         planeSelectedThisTurn = false;
@@ -1559,15 +1769,7 @@ function togglePlaneSkill() {
 
     planeSelectedThisTurn = !planeSelectedThisTurn;
     if (planeSelectedThisTurn) selectedSpecialAmmo = null;
-    playSfx(planeSelectedThisTurn ? 'plane_on' : 'reset_on');
-    refreshActionButtonsUI();
-}
-
-function clearTurnSelections() {
-    if (!canLocalControl()) return;
-    selectedSpecialAmmo = null;
-    planeSelectedThisTurn = false;
-    playSfx('reset_on');
+    playSfx(planeSelectedThisTurn ? 'plane_on' : 'ui_back');
     refreshActionButtonsUI();
 }
 
@@ -1607,7 +1809,6 @@ function useHeal(who) {
     unit.hp += amt;
     document.getElementById('heal-' + who).disabled = true;
 
-    playSfx('heal_use');
     spawnParticles(unit.x, unit.y - 25, '#34d399', 22);
     addFloatingText(unit.x, unit.y - 60, `+${amt} CAN (-50⚡)`, '#34d399');
     sendNet({ type: 'use_heal' });
@@ -1634,6 +1835,9 @@ function setupMatch(themeKey, seed1, seed2, initialWind, name1, name2) {
     crates = [];
     lastShotPower = { p1: null, p2: null };
     lastShotAngle = { p1: null, p2: null };
+
+    rage = { p1: 0, p2: 0 };
+    powerArmed = { p1: false, p2: false };
 
     selectedSpecialAmmo = null;
     planeSelectedThisTurn = false;
@@ -1696,6 +1900,7 @@ function bindControl(id, key) {
     const el = document.getElementById(id);
     const on = (e) => {
         e.preventDefault();
+        initAudio();
         keys[key] = true;
         if (canLocalControl()) {
             const active = getActiveUnit();
@@ -1728,10 +1933,12 @@ bindControl('btn-down', 'down');
 const fireBtn = document.getElementById('fire-btn');
 function beginCharge(e) {
     if (e) e.preventDefault();
+    initAudio();
     if (canLocalControl() && !isCharging) {
-        initAudio();
         isCharging = true;
         power = 0;
+        lastChargeSoundTime = performance.now();
+        playSfx('charge_tick', 0);
     }
 }
 
@@ -1755,16 +1962,17 @@ function endCharge(e) {
             planeCooldown[active.id] = 3;
         }
 
+        const usePowerBoost = !!powerArmed[active.id];
+
         selectedSpecialAmmo = null;
         planeSelectedThisTurn = false;
         refreshActionButtonsUI();
 
-        launchShot(active.id, finalPower, shotAmmo, usePlane);
-        sendNet({ type: 'fire', shooter: active.id, shotPower: finalPower, ammo: shotAmmo, isPlane: usePlane });
+        launchShot(active.id, finalPower, shotAmmo, usePlane, usePowerBoost);
+        sendNet({ type: 'fire', shooter: active.id, shotPower: finalPower, ammo: shotAmmo, isPlane: usePlane, powerBoost: usePowerBoost });
 
         power = 0;
         document.getElementById('power-fill').style.width = '0%';
-        updatePowerReadout(0);
     }
 }
 
@@ -1788,10 +1996,6 @@ window.addEventListener('keyup', (e) => {
     if (e.code === 'Space') endCharge();
 });
 
-function updatePowerReadout(val) {
-    document.getElementById('live-power-readout').innerText = `HIZ: ${Math.round(val)}`;
-}
-
 function updateGhostMarker(shooterId) {
     const marker = document.getElementById('prev-power-marker');
     const badge = document.getElementById('prev-power-badge');
@@ -1808,22 +2012,27 @@ function updateGhostMarker(shooterId) {
     badge.innerText = `ÖNCEKİ ${prevVal}`;
 }
 
-function launchShot(shooterId, shotPower, ammo = 'normal', isPlane = false) {
+function launchShot(shooterId, shotPower, ammo = 'normal', isPlane = false, hasPowerBoost = false) {
     const shooter = shooterId === 'p1' ? p1 : p2;
+    const boost = hasPowerBoost || !!powerArmed[shooterId];
+    powerArmed[shooterId] = false;
+
     lastShooter = shooterId;
     lastShotPower[shooterId] = Math.round(shotPower);
     lastShotAngle[shooterId] = shooter.angle;
     updateGhostMarker(shooterId);
+    updateRageAndPowerUI();
     syncUI();
 
     turn = 'animating';
-    if (isPlane) playSfx('fire_plane');
+    if (boost) playSfx('power_on');
+    else if (isPlane) playSfx('fire_plane');
     else if (ammo === 'digger') playSfx('fire_digger');
     else if (ammo === 'ice') playSfx('fire_ice');
     else playSfx('fire_normal');
 
     const muzzle = shooter.getMuzzle();
-    projectiles.push(new Shell(muzzle.x, muzzle.y, muzzle.angle, shotPower, ammo, shooterId, isPlane));
+    projectiles.push(new Shell(muzzle.x, muzzle.y, muzzle.angle, shotPower, ammo, shooterId, isPlane, boost));
 }
 
 function updateWindUI() {
@@ -1842,7 +2051,13 @@ function runAI() {
         const basePower = Math.sqrt((dist * GRAVITY) / Math.sin((96 * Math.PI) / 180)) / POWER_TO_SPEED;
         const windComp = -wind * p2.facing * 1.6;
         const finalPower = Math.round(Math.min(100, Math.max(20, basePower + windComp + (Math.random() * 10 - 5))));
-        launchShot('p2', finalPower, 'normal', false);
+
+        let botBoost = false;
+        if (rage.p2 >= 50) {
+            rage.p2 = 0;
+            botBoost = true;
+        }
+        launchShot('p2', finalPower, 'normal', false, botBoost);
     }, 850);
 }
 
@@ -1865,7 +2080,7 @@ function applyTurnTransition(nextPlayer, newWind, crateData, serverState = null)
 
     const unit = nextPlayer === 'p1' ? p1 : p2;
     if (serverState && typeof serverState.invisibleTurns === 'number') {
-        if (unit.invisibleTurns > 0 && serverState.invisibleTurns === 0) {
+        if (unit.invisibleTurns > 0 && serverState.invisibleTurns === 0 && !isHiddenFromMe(unit)) {
             addFloatingText(unit.x, unit.y - 60, 'GÖRÜNÜRLÜK DÖNDÜ', '#94a3b8');
         }
         unit.invisibleTurns = serverState.invisibleTurns;
@@ -1874,7 +2089,7 @@ function applyTurnTransition(nextPlayer, newWind, crateData, serverState = null)
     } else {
         if (unit.invisibleTurns > 0) {
             unit.invisibleTurns--;
-            if (unit.invisibleTurns === 0) {
+            if (unit.invisibleTurns === 0 && !isHiddenFromMe(unit)) {
                 addFloatingText(unit.x, unit.y - 60, 'GÖRÜNÜRLÜK DÖNDÜ', '#94a3b8');
             }
         }
@@ -1914,6 +2129,7 @@ function syncUI() {
     const viewUnit = gameMode === 'online' ? (onlineRole === 'p1' ? p1 : p2) : (turn === 'p2' && gameMode === 'local2p' ? p2 : p1);
     document.getElementById('fuel-val').innerText = Math.floor(viewUnit.fuel) + '%';
     drawAngleDial(viewUnit.angle, viewUnit.facing, lastShotAngle[viewUnit.id]);
+    updateRageAndPowerUI();
 
     if ((p1.hp <= 0 || p2.hp <= 0) && !gameOver) {
         gameOver = true;
@@ -2015,7 +2231,10 @@ function loop() {
         if (isCharging) {
             power = Math.min(100, power + 1.35);
             document.getElementById('power-fill').style.width = power + '%';
-            updatePowerReadout(power);
+            if (now - lastChargeSoundTime > 75) {
+                lastChargeSoundTime = now;
+                playSfx('charge_tick', power / 100);
+            }
         }
     }
 
