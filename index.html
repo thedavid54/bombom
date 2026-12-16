@@ -223,7 +223,7 @@
         #prev-wind-ghost {
             font-size: 9.5px;
             font-weight: 800;
-            color: rgba(226, 232, 240, 0.48);
+            color: rgba(226, 232, 240, 0.52);
             letter-spacing: 0.3px;
             white-space: nowrap;
             display: none;
@@ -864,6 +864,25 @@
             text-align: left;
         }
 
+        .member-link-btn {
+            background: none;
+            border: none;
+            padding: 0;
+            margin: 0;
+            color: inherit;
+            font: inherit;
+            font-weight: 900;
+            cursor: pointer;
+            text-align: inherit;
+            text-decoration: underline;
+            text-decoration-color: rgba(56, 189, 248, 0.45);
+            text-underline-offset: 2px;
+        }
+
+        .member-link-btn:hover {
+            color: #38bdf8;
+        }
+
         .lb-metrics {
             display: flex;
             align-items: center;
@@ -891,7 +910,7 @@
             border-radius: 22px;
             padding: 20px 18px;
             width: 100%;
-            max-width: 360px;
+            max-width: 368px;
             display: flex;
             flex-direction: column;
             gap: 10px;
@@ -931,6 +950,77 @@
             font-size: 13px;
             font-weight: 700;
             outline: none;
+        }
+
+        .bio-box {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            text-align: left;
+        }
+
+        .bio-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 10.5px;
+            font-weight: 800;
+            color: #94a3b8;
+        }
+
+        .bio-textarea {
+            width: 100%;
+            min-height: 62px;
+            max-height: 82px;
+            resize: none;
+            background: #020617;
+            border: 1px solid rgba(56, 189, 248, 0.32);
+            color: #f8fafc;
+            border-radius: 11px;
+            padding: 8px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1.35;
+            outline: none;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .public-profile-card {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            background: rgba(2, 6, 23, 0.78);
+            border: 1px solid rgba(56, 189, 248, 0.34);
+            border-radius: 14px;
+            padding: 13px;
+            text-align: left;
+        }
+
+        .public-bio-quote {
+            background: rgba(15, 23, 42, 0.92);
+            border-left: 3px solid #38bdf8;
+            border-radius: 8px;
+            padding: 9px 11px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #e2e8f0;
+            line-height: 1.4;
+            word-break: break-word;
+        }
+
+        .public-stats-mini {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            text-align: center;
+        }
+
+        .public-stat-cell {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 7px 4px;
         }
 
         .auth-status-pill {
@@ -1395,10 +1485,6 @@
                     <button class="secondary-btn" onclick="playSfx('ui_mode'); startOffline('bot')">🤖 Bota Karşı</button>
                     <button class="secondary-btn" onclick="playSfx('ui_mode'); startOffline('local2p')">👥 2 Kişi</button>
                 </div>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;" id="guest-member-row">
-                    <button class="member-btn" onclick="playSfx('ui_primary'); openAuthModal('login')">🔐 Giriş Yap</button>
-                    <button class="member-btn" onclick="playSfx('ui_primary'); openAuthModal('register')">📝 Kayıt Ol</button>
-                </div>
                 <button class="lb-open-btn" onclick="playSfx('ui_primary'); openLeaderboard()">🏆 Liderlik Tablosu</button>
             </div>
 
@@ -1406,20 +1492,56 @@
         </div>
     </div>
 
-    <!-- ÜYELİK GİRİŞ / KAYIT / PROFİL MODALI -->
+    <!-- ÜYELİK GİRİŞ / KAYIT / KENDİ PROFİL / HERKESE AÇIK PROFİL MODALI -->
     <div class="auth-modal" id="auth-modal">
         <div class="auth-card">
             <button class="close-x-btn" onclick="playSfx('ui_back'); closeAuthModal()">✕</button>
-            <h2 style="margin:0; font-size:18px; font-weight:900; color:#38bdf8; text-align:center;">👤 ÜYELİK SİSTEMİ</h2>
+            <h2 style="margin:0; font-size:17px; font-weight:900; color:#38bdf8; text-align:center;" id="auth-modal-title">👤 ÜYELİK SİSTEMİ</h2>
 
             <div class="auth-tabs" id="auth-mode-tabs">
                 <button type="button" class="auth-tab-btn active" id="auth-tab-login" onclick="switchAuthTab('login')">Giriş Yap</button>
                 <button type="button" class="auth-tab-btn" id="auth-tab-register" onclick="switchAuthTab('register')">Kayıt Ol</button>
             </div>
 
+            <div id="auth-public-view" style="display:none; flex-direction:column; gap:8px;">
+                <div class="public-profile-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                        <span style="font-size:14px; font-weight:900; color:#38bdf8;" id="pub-prof-username">-</span>
+                        <span style="font-size:10px; font-weight:800; color:#34d399; background:rgba(16,185,129,0.16); padding:2px 7px; border-radius:99px;" id="pub-prof-badge">ÜYE</span>
+                    </div>
+                    <div style="font-size:10.5px; font-weight:800; color:#94a3b8;">HAKKINDA</div>
+                    <div class="public-bio-quote" id="pub-prof-bio">Henüz hakkında yazısı eklenmemiş.</div>
+                    <div class="public-stats-mini">
+                        <div class="public-stat-cell">
+                            <div style="font-size:9px; color:#94a3b8; font-weight:800;">GALİBİYET</div>
+                            <div style="font-size:13px; color:#34d399; font-weight:900;" id="pub-prof-wins">0</div>
+                        </div>
+                        <div class="public-stat-cell">
+                            <div style="font-size:9px; color:#94a3b8; font-weight:800;">EN İYİ SERİ</div>
+                            <div style="font-size:13px; color:#fbbf24; font-weight:900;" id="pub-prof-streak">🔥 0</div>
+                        </div>
+                        <div class="public-stat-cell">
+                            <div style="font-size:9px; color:#94a3b8; font-weight:800;">BÖLÜM</div>
+                            <div style="font-size:13px; color:#c084fc; font-weight:900;" id="pub-prof-stage">B0/50</div>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" class="secondary-btn" onclick="playSfx('ui_back'); closeAuthModal()">Kapat</button>
+            </div>
+
             <div id="auth-profile-view" style="display:none; flex-direction:column; gap:8px; background:rgba(2,6,23,0.72); border:1px solid rgba(56,189,248,0.28); border-radius:12px; padding:12px;">
                 <div style="font-size:13px; font-weight:900; color:#38bdf8;" id="auth-prof-username">-</div>
                 <div style="font-size:12px; font-weight:800; color:#e2e8f0;" id="auth-prof-stats">0 Galibiyet • 🔥 0 Seri • 🐉 B0</div>
+
+                <div class="bio-box">
+                    <div class="bio-header-row">
+                        <span>✍️ HAKKINDA (KISA YAZI)</span>
+                        <span id="auth-bio-counter" style="color:#38bdf8;">0/70</span>
+                    </div>
+                    <textarea id="auth-bio-input" class="bio-textarea" maxlength="70" placeholder="Kendinden kısaca bahset (en fazla 70 karakter)..." oninput="updateBioCounter()"></textarea>
+                    <button type="button" class="primary-btn" id="save-bio-btn" onclick="saveMemberBio()">💾 Hakkında Yazısını Kaydet</button>
+                </div>
+
                 <button type="button" class="secondary-btn" onclick="logoutMember()">🚪 Hesaptan Çıkış Yap</button>
             </div>
 
@@ -1454,6 +1576,7 @@
                 <button type="button" class="lb-tab-btn" id="lb-tab-campaign" onclick="switchLbTab('campaign')">🐉 50 Bölüm</button>
             </div>
             <div style="font-size:11px; color:#94a3b8; text-align:center;" id="lb-my-rank-banner">Sıralama yükleniyor...</div>
+            <div style="font-size:10px; color:#7dd3fc; text-align:center;">Üye isimlerine tıklayarak hakkında yazısı ve istatistiklerini görebilirsin.</div>
             <div class="lb-list" id="lb-list-container"></div>
         </div>
     </div>
@@ -1502,6 +1625,7 @@ const RECONNECT_KEY = 'stick_blast_reconnect_v1';
 const PLAYER_ID_KEY = 'stick_blast_player_id_v1';
 const AUTH_TOKEN_KEY = 'sb_auth_token_v1';
 const AUTH_ACCOUNT_KEY = 'sb_auth_account_v1';
+const BIO_CACHE_KEY = 'sb_bio_by_player_v1';
 
 function ensurePlayerIdentity() {
     let pid = localStorage.getItem(PLAYER_ID_KEY);
@@ -1516,6 +1640,31 @@ const myIdentity = ensurePlayerIdentity();
 let currentMember = null;
 let authTabMode = 'login';
 let lbActiveTab = 'online';
+let lobbyPlayerMeta = {
+    p1: { name: 'Oyuncu 1', playerId: '', isMember: false, bio: '' },
+    p2: { name: 'Oyuncu 2', playerId: '', isMember: false, bio: '' }
+};
+
+function readBioCache() {
+    try {
+        return JSON.parse(localStorage.getItem(BIO_CACHE_KEY) || '{}') || {};
+    } catch {
+        return {};
+    }
+}
+
+function writeBioCache(playerId, bioText) {
+    if (!playerId) return;
+    const map = readBioCache();
+    map[playerId] = String(bioText || '').slice(0, 70);
+    localStorage.setItem(BIO_CACHE_KEY, JSON.stringify(map));
+}
+
+function getCachedBio(playerId) {
+    if (!playerId) return '';
+    const map = readBioCache();
+    return String(map[playerId] || '').slice(0, 70);
+}
 
 function getAuthToken() {
     return localStorage.getItem(AUTH_TOKEN_KEY) || '';
@@ -1526,6 +1675,15 @@ function setMemberSession(account, token) {
     if (account && account.player_id) {
         myIdentity.playerId = account.player_id;
         localStorage.setItem(PLAYER_ID_KEY, account.player_id);
+        const cachedBio = getCachedBio(account.player_id);
+        if (typeof account.bio === 'string' && account.bio.trim()) {
+            account.bio = account.bio.slice(0, 70);
+            writeBioCache(account.player_id, account.bio);
+        } else if (cachedBio) {
+            account.bio = cachedBio;
+        } else {
+            account.bio = '';
+        }
         localStorage.setItem(AUTH_ACCOUNT_KEY, JSON.stringify(account));
         if (account.username) {
             localStorage.setItem('stick_nick', account.username);
@@ -1553,15 +1711,25 @@ function setMemberSession(account, token) {
     renderMemberUI();
 }
 
+function updateBioCounter() {
+    const inp = document.getElementById('auth-bio-input');
+    const ctr = document.getElementById('auth-bio-counter');
+    if (!inp || !ctr) return;
+    if (inp.value.length > 70) inp.value = inp.value.slice(0, 70);
+    ctr.innerText = `${inp.value.length}/70`;
+}
+
 function renderMemberUI() {
     const labelEl = document.getElementById('menu-auth-label');
     const actionsEl = document.getElementById('menu-auth-actions');
-    const guestRow = document.getElementById('guest-member-row');
     const profView = document.getElementById('auth-profile-view');
     const formView = document.getElementById('auth-form-view');
+    const pubView = document.getElementById('auth-public-view');
     const tabsEl = document.getElementById('auth-mode-tabs');
+    const titleEl = document.getElementById('auth-modal-title');
     const profUser = document.getElementById('auth-prof-username');
     const profStats = document.getElementById('auth-prof-stats');
+    const bioInput = document.getElementById('auth-bio-input');
 
     if (currentMember && currentMember.username) {
         if (labelEl) {
@@ -1574,17 +1742,17 @@ function renderMemberUI() {
                 <button type="button" class="icon-btn" style="color:#fb7185;" onclick="logoutMember()">Çıkış</button>
             `;
         }
-        if (guestRow) {
-            guestRow.innerHTML = `
-                <button class="member-btn" onclick="playSfx('ui_primary'); openAuthModal('profile')">👤 Üye Profili (${escapeHtml(currentMember.username)})</button>
-                <button class="secondary-btn" onclick="playSfx('ui_back'); logoutMember()">🚪 Çıkış Yap</button>
-            `;
-        }
+        if (titleEl) titleEl.innerText = '👤 ÜYE PROFİLİ';
+        if (pubView) pubView.style.display = 'none';
         if (profView) profView.style.display = 'flex';
         if (formView) formView.style.display = 'none';
         if (tabsEl) tabsEl.style.display = 'none';
         if (profUser) profUser.innerText = `👤 ${currentMember.username}`;
         if (profStats) profStats.innerText = `${currentMember.wins || 0} Galibiyet • 🔥 ${currentMember.best_streak || 0} Seri • 🐉 B${currentMember.max_stage || 0}`;
+        if (bioInput && document.activeElement !== bioInput) {
+            bioInput.value = String(currentMember.bio || '').slice(0, 70);
+            updateBioCounter();
+        }
     } else {
         if (labelEl) {
             labelEl.style.color = '#94a3b8';
@@ -1596,12 +1764,8 @@ function renderMemberUI() {
                 <button type="button" class="icon-btn" style="color:#34d399;" onclick="openAuthModal('register')">Kayıt</button>
             `;
         }
-        if (guestRow) {
-            guestRow.innerHTML = `
-                <button class="member-btn" onclick="playSfx('ui_primary'); openAuthModal('login')">🔐 Giriş Yap</button>
-                <button class="member-btn" onclick="playSfx('ui_primary'); openAuthModal('register')">📝 Kayıt Ol</button>
-            `;
-        }
+        if (titleEl) titleEl.innerText = '👤 ÜYELİK SİSTEMİ';
+        if (pubView) pubView.style.display = 'none';
         if (profView) profView.style.display = 'none';
         if (formView) formView.style.display = 'flex';
         if (tabsEl) tabsEl.style.display = 'grid';
@@ -1621,10 +1785,13 @@ function openAuthModal(mode = 'login') {
 
 function closeAuthModal() {
     document.getElementById('auth-modal').style.display = 'none';
+    renderMemberUI();
 }
 
 function switchAuthTab(mode) {
     authTabMode = mode === 'register' ? 'register' : 'login';
+    document.getElementById('auth-modal-title').innerText = '👤 ÜYELİK SİSTEMİ';
+    document.getElementById('auth-public-view').style.display = 'none';
     document.getElementById('auth-profile-view').style.display = 'none';
     document.getElementById('auth-form-view').style.display = 'flex';
     document.getElementById('auth-mode-tabs').style.display = 'grid';
@@ -1632,6 +1799,150 @@ function switchAuthTab(mode) {
     document.getElementById('auth-tab-register').classList.toggle('active', authTabMode === 'register');
     document.getElementById('auth-submit-btn').innerText = authTabMode === 'login' ? 'Giriş Yap' : 'Kayıt Ol';
     document.getElementById('auth-feedback').innerText = '';
+}
+
+async function openPublicMemberProfile(playerId, fallbackName = 'Üye', fallbackStats = null) {
+    playSfx('ui_primary');
+    if (currentMember && playerId && currentMember.player_id === playerId) {
+        openAuthModal('profile');
+        return;
+    }
+
+    const fb = document.getElementById('auth-feedback');
+    fb.style.color = '#94a3b8';
+    fb.innerText = 'Profil bilgileri getiriliyor...';
+
+    document.getElementById('auth-modal-title').innerText = '🪪 OYUNCU PROFİLİ';
+    document.getElementById('auth-mode-tabs').style.display = 'none';
+    document.getElementById('auth-form-view').style.display = 'none';
+    document.getElementById('auth-profile-view').style.display = 'none';
+    document.getElementById('auth-public-view').style.display = 'flex';
+
+    const cachedBio = getCachedBio(playerId);
+    const seedWins = Number(fallbackStats?.wins ?? 0);
+    const seedStreak = Number(fallbackStats?.best_streak ?? 0);
+    const seedStage = Number(fallbackStats?.max_stage ?? 0);
+
+    document.getElementById('pub-prof-username').innerText = `👤 ${fallbackName || 'Oyuncu'}`;
+    document.getElementById('pub-prof-badge').innerText = playerId ? 'ÜYE PROFİLİ' : 'MİSAFİR';
+    document.getElementById('pub-prof-bio').innerText = cachedBio ? `"${cachedBio}"` : 'Henüz hakkında yazısı eklenmemiş.';
+    document.getElementById('pub-prof-wins').innerText = `${seedWins}`;
+    document.getElementById('pub-prof-streak').innerText = `🔥 ${seedStreak}`;
+    document.getElementById('pub-prof-stage').innerText = `B${seedStage}/50`;
+    document.getElementById('auth-modal').style.display = 'flex';
+
+    if (!playerId) {
+        fb.innerText = '';
+        return;
+    }
+
+    try {
+        const res = await fetch(`./api/profile/${encodeURIComponent(playerId)}`);
+        if (res.ok) {
+            const data = await res.json();
+            const prof = data.profile || data.account || data;
+            if (prof && (prof.username || prof.nickname || typeof prof.bio === 'string')) {
+                const displayName = prof.username || prof.nickname || fallbackName;
+                const bioVal = String(prof.bio || cachedBio || '').slice(0, 70);
+                if (bioVal) writeBioCache(playerId, bioVal);
+                document.getElementById('pub-prof-username').innerText = `👤 ${displayName}`;
+                document.getElementById('pub-prof-bio').innerText = bioVal ? `"${bioVal}"` : 'Henüz hakkında yazısı eklenmemiş.';
+                document.getElementById('pub-prof-wins').innerText = `${Number(prof.wins ?? seedWins)}`;
+                document.getElementById('pub-prof-streak').innerText = `🔥 ${Number(prof.best_streak ?? seedStreak)}`;
+                document.getElementById('pub-prof-stage').innerText = `B${Number(prof.max_stage ?? seedStage)}/50`;
+                fb.innerText = '';
+                return;
+            }
+        }
+    } catch {}
+
+    try {
+        const lbRes = await fetch(`./api/leaderboard?playerId=${encodeURIComponent(playerId)}&tab=online`);
+        if (lbRes.ok) {
+            const lbData = await lbRes.json();
+            const matchFromTop = Array.isArray(lbData.top) ? lbData.top.find(r => r.player_id === playerId) : null;
+            const meRow = matchFromTop || lbData.me;
+            if (meRow) {
+                const bioVal = String(meRow.bio || cachedBio || '').slice(0, 70);
+                if (bioVal) writeBioCache(playerId, bioVal);
+                document.getElementById('pub-prof-username').innerText = `👤 ${meRow.nickname || meRow.username || fallbackName}`;
+                document.getElementById('pub-prof-bio').innerText = bioVal ? `"${bioVal}"` : 'Henüz hakkında yazısı eklenmemiş.';
+                document.getElementById('pub-prof-wins').innerText = `${Number(meRow.wins ?? seedWins)}`;
+                document.getElementById('pub-prof-streak').innerText = `🔥 ${Number(meRow.best_streak ?? seedStreak)}`;
+                document.getElementById('pub-prof-stage').innerText = `B${Number(meRow.max_stage ?? seedStage)}/50`;
+            }
+        }
+    } catch {}
+    fb.innerText = '';
+}
+
+async function saveMemberBio() {
+    if (!currentMember) return;
+    playSfx('ui_primary');
+    const inp = document.getElementById('auth-bio-input');
+    const fb = document.getElementById('auth-feedback');
+    const saveBtn = document.getElementById('save-bio-btn');
+    const cleanBio = String(inp.value || '').trim().slice(0, 70);
+    inp.value = cleanBio;
+    updateBioCounter();
+
+    saveBtn.disabled = true;
+    fb.style.color = '#94a3b8';
+    fb.innerText = 'Hakkında kaydediliyor...';
+
+    currentMember.bio = cleanBio;
+    writeBioCache(currentMember.player_id, cleanBio);
+    setMemberSession(currentMember, getAuthToken());
+
+    let savedRemote = false;
+    const endpoints = [
+        { url: './api/auth/profile', method: 'POST' },
+        { url: './api/profile/bio', method: 'POST' },
+        { url: './api/auth/me', method: 'PATCH' }
+    ];
+
+    for (const ep of endpoints) {
+        try {
+            const res = await fetch(ep.url, {
+                method: ep.method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {})
+                },
+                body: JSON.stringify({
+                    playerId: currentMember.player_id,
+                    username: currentMember.username,
+                    bio: cleanBio
+                })
+            });
+            if (res.ok) {
+                const data = await res.json().catch(() => ({}));
+                const updatedAcc = data.account || data.profile;
+                if (updatedAcc) {
+                    updatedAcc.bio = typeof updatedAcc.bio === 'string' ? updatedAcc.bio.slice(0, 70) : cleanBio;
+                    setMemberSession({ ...currentMember, ...updatedAcc }, getAuthToken());
+                }
+                savedRemote = true;
+                break;
+            }
+        } catch {}
+    }
+
+    if (gameMode === 'online' && socket && socket.readyState === WebSocket.OPEN) {
+        sendNet({
+            type: 'update_profile',
+            name: currentMember.username,
+            playerId: currentMember.player_id,
+            bio: cleanBio,
+            authToken: getAuthToken()
+        });
+    }
+
+    saveBtn.disabled = false;
+    fb.style.color = '#34d399';
+    fb.innerText = savedRemote
+        ? 'Hakkında yazısı kaydedildi ve profilinde görünür!'
+        : 'Hakkında yazısı profiline kaydedildi!';
 }
 
 async function submitAuthForm() {
@@ -1676,6 +1987,7 @@ async function submitAuthForm() {
                 type: 'update_profile',
                 name: data.account.username,
                 playerId: data.account.player_id,
+                bio: data.account.bio || '',
                 authToken: data.token || ''
             });
         }
@@ -1708,7 +2020,12 @@ async function restoreMemberSession() {
     if (savedAcc) {
         try {
             currentMember = JSON.parse(savedAcc);
-            if (currentMember?.player_id) myIdentity.playerId = currentMember.player_id;
+            if (currentMember?.player_id) {
+                myIdentity.playerId = currentMember.player_id;
+                if (!currentMember.bio && getCachedBio(currentMember.player_id)) {
+                    currentMember.bio = getCachedBio(currentMember.player_id);
+                }
+            }
         } catch {}
     }
     renderMemberUI();
@@ -1722,6 +2039,9 @@ async function restoreMemberSession() {
             });
             const data = await res.json();
             if (data.account) {
+                if (!data.account.bio && currentMember?.bio) {
+                    data.account.bio = currentMember.bio;
+                }
                 setMemberSession(data.account, token || '');
             } else if (!data.verified && !savedAcc) {
                 setMemberSession(null, null);
@@ -1940,6 +2260,18 @@ function switchLbTab(tab) {
     fetchLeaderboard();
 }
 
+function renderClickableNameHtml(name, playerId, statsObj = null) {
+    const safeName = escapeHtml(name || 'Oyuncu');
+    const safePid = escapeHtml(playerId || '');
+    const statsEncoded = encodeURIComponent(JSON.stringify({
+        wins: Number(statsObj?.wins ?? 0),
+        best_streak: Number(statsObj?.best_streak ?? 0),
+        max_stage: Number(statsObj?.max_stage ?? 0)
+    }));
+    const nameEncoded = encodeURIComponent(name || 'Oyuncu');
+    return `<button type="button" class="member-link-btn" onclick="openPublicMemberProfile('${safePid}', decodeURIComponent('${nameEncoded}'), JSON.parse(decodeURIComponent('${statsEncoded}')))">${safeName}</button>`;
+}
+
 async function fetchLeaderboard() {
     const listEl = document.getElementById('lb-list-container');
     const bannerEl = document.getElementById('lb-my-rank-banner');
@@ -1965,10 +2297,14 @@ async function fetchLeaderboard() {
             listEl.innerHTML = rows.map((item, idx) => {
                 const isMe = item.player_id === myIdentity.playerId;
                 const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+                if (typeof item.bio === 'string' && item.bio.trim() && item.player_id) {
+                    writeBioCache(item.player_id, item.bio);
+                }
+                const clickableName = renderClickableNameHtml(item.nickname, item.player_id, item);
                 return `
                     <div class="lb-row ${isMe ? 'me' : ''}">
                         <span class="lb-rank">${medal}</span>
-                        <span class="lb-name">${escapeHtml(item.nickname)}${isMe ? ' (Sen)' : ''}</span>
+                        <span class="lb-name">${clickableName}${isMe ? ' <span style="color:#38bdf8;font-size:10px;">(Sen)</span>' : ''}</span>
                         <span class="lb-metrics"><span style="color:#c084fc;">🐉 B${item.max_stage}/50</span></span>
                     </div>
                 `;
@@ -1988,10 +2324,14 @@ async function fetchLeaderboard() {
             listEl.innerHTML = rows.map((item, idx) => {
                 const isMe = item.player_id === myIdentity.playerId;
                 const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+                if (typeof item.bio === 'string' && item.bio.trim() && item.player_id) {
+                    writeBioCache(item.player_id, item.bio);
+                }
+                const clickableName = renderClickableNameHtml(item.nickname, item.player_id, item);
                 return `
                     <div class="lb-row ${isMe ? 'me' : ''}">
                         <span class="lb-rank">${medal}</span>
-                        <span class="lb-name">${escapeHtml(item.nickname)}${isMe ? ' (Sen)' : ''}</span>
+                        <span class="lb-name">${clickableName}${isMe ? ' <span style="color:#38bdf8;font-size:10px;">(Sen)</span>' : ''}</span>
                         <span class="lb-metrics"><span style="color:#34d399;">${item.wins}G</span><span style="color:#fbbf24;">🔥${item.best_streak}</span></span>
                     </div>
                 `;
@@ -2260,7 +2600,7 @@ let currentThemeKey = 'cyber';
 let activeStageConfig = null;
 
 let wind = 0;
-let previousWind = null;
+let lastShotWind = { p1: null, p2: null };
 let gameMode = 'bot';
 let onlineRole = 'p1';
 let turn = 'p1';
@@ -2322,17 +2662,40 @@ function clearInviteParam() {
     location.reload();
 }
 
-function showReadyLobby(p1Name, p2Name, p1Ready, p2Ready, myReady, lobbyTimeLeft = 45) {
+function showReadyLobby(p1Name, p2Name, p1Ready, p2Ready, myReady, lobbyTimeLeft = 45, playersMeta = null) {
     myLobbyReady = !!myReady;
     document.getElementById('main-buttons').style.display = 'none';
     document.getElementById('cancel-wait-btn').style.display = 'block';
     document.getElementById('status-msg').innerText = 'İki oyuncu da "Hazırım" dediğinde maç başlar!';
 
+    if (playersMeta) {
+        lobbyPlayerMeta.p1 = {
+            name: playersMeta.p1?.name || p1Name || 'Oyuncu 1',
+            playerId: playersMeta.p1?.playerId || '',
+            bio: playersMeta.p1?.bio || ''
+        };
+        lobbyPlayerMeta.p2 = {
+            name: playersMeta.p2?.name || p2Name || 'Oyuncu 2',
+            playerId: playersMeta.p2?.playerId || '',
+            bio: playersMeta.p2?.bio || ''
+        };
+    } else {
+        lobbyPlayerMeta.p1.name = p1Name || 'Oyuncu 1';
+        lobbyPlayerMeta.p2.name = p2Name || 'Oyuncu 2';
+    }
+
     const lobbyBox = document.getElementById('ready-lobby-box');
     lobbyBox.style.display = 'flex';
     document.getElementById('lobby-timer-label').innerText = `${lobbyTimeLeft}s`;
-    document.getElementById('lobby-p1-name').innerText = p1Name || 'Oyuncu 1';
-    document.getElementById('lobby-p2-name').innerText = p2Name || 'Oyuncu 2';
+
+    const p1SlotName = document.getElementById('lobby-p1-name');
+    const p2SlotName = document.getElementById('lobby-p2-name');
+    p1SlotName.innerHTML = lobbyPlayerMeta.p1.playerId
+        ? renderClickableNameHtml(lobbyPlayerMeta.p1.name, lobbyPlayerMeta.p1.playerId)
+        : escapeHtml(lobbyPlayerMeta.p1.name);
+    p2SlotName.innerHTML = lobbyPlayerMeta.p2.playerId
+        ? renderClickableNameHtml(lobbyPlayerMeta.p2.name, lobbyPlayerMeta.p2.playerId)
+        : escapeHtml(lobbyPlayerMeta.p2.name);
 
     const s1 = document.getElementById('lobby-p1-state');
     const s2 = document.getElementById('lobby-p2-state');
@@ -3555,6 +3918,7 @@ function startQuickMatch() {
             type: 'quick_match',
             name: myName,
             playerId: myIdentity.playerId,
+            bio: currentMember?.bio || '',
             authToken: getAuthToken()
         }));
     });
@@ -3578,6 +3942,7 @@ function createInviteLink() {
             room: code,
             name: myName,
             playerId: myIdentity.playerId,
+            bio: currentMember?.bio || '',
             authToken: getAuthToken()
         }));
         document.getElementById('status-msg').innerHTML = `Davet linki kopyalandı! Arkadaşın katıldığında Hazırım lobisi açılır.<br><span style="color:#38bdf8;font-size:11px;">${inviteUrl}</span>`;
@@ -3593,6 +3958,7 @@ function joinInvitedRoom(code) {
             room: code,
             name: myName,
             playerId: myIdentity.playerId,
+            bio: currentMember?.bio || '',
             authToken: getAuthToken()
         }));
     });
@@ -3664,7 +4030,7 @@ function connectSocket(onOpenCallback, isReconnect = false) {
             const p1Ready = !!msg.ready.p1;
             const p2Ready = !!msg.ready.p2;
             const myReady = onlineRole === 'p1' ? p1Ready : p2Ready;
-            showReadyLobby(msg.players.p1, msg.players.p2, p1Ready, p2Ready, myReady, msg.timeLeft ?? 45);
+            showReadyLobby(msg.players.p1, msg.players.p2, p1Ready, p2Ready, myReady, msg.timeLeft ?? 45, msg.playersMeta || null);
         } else if (msg.type === 'lobby_timer') {
             const lbl = document.getElementById('lobby-timer-label');
             if (lbl) lbl.innerText = `${msg.timeLeft}s`;
@@ -3983,6 +4349,7 @@ function setupMatch(themeKey, seed1, seed2, initialWind, name1, name2, stageCfg 
     critCounterByPlayer = { p1: 0, p2: 0 };
     lastShotPower = { p1: null, p2: null };
     lastShotAngle = { p1: null, p2: null };
+    lastShotWind = { p1: null, p2: null };
 
     rage = { p1: 0, p2: 0 };
     powerArmed = { p1: false, p2: false };
@@ -3998,13 +4365,13 @@ function setupMatch(themeKey, seed1, seed2, initialWind, name1, name2, stageCfg 
     turn = 'p1';
     lastShooter = 'p1';
     gameOver = false;
-    previousWind = null;
     wind = initialWind;
 
     refreshActionButtonsUI();
     updateWindUI();
     updateTurnBanner();
     syncMyGhostMarker();
+    syncMyGhostWind();
     syncUI();
     startLocalTimerIfNeeded();
 }
@@ -4145,19 +4512,21 @@ window.addEventListener('keyup', (e) => {
     if (e.code === 'Space') endCharge();
 });
 
+function getPersonalGhostOwner() {
+    if (gameMode === 'online') return onlineRole;
+    if (gameMode === 'bot' || gameMode === 'campaign') return 'p1';
+    if (gameMode === 'local2p') {
+        if (turn === 'p1' || turn === 'p2') return turn;
+        if (lastShooter === 'p1' || lastShooter === 'p2') return lastShooter;
+    }
+    return null;
+}
+
 function syncMyGhostMarker() {
     const ghostFill = document.getElementById('ghost-power-fill');
     const badge = document.getElementById('prev-power-badge');
 
-    let ownerToShow = null;
-    if (gameMode === 'online') {
-        if (turn === onlineRole) ownerToShow = onlineRole;
-    } else if (gameMode === 'bot' || gameMode === 'campaign') {
-        if (turn === 'p1') ownerToShow = 'p1';
-    } else if (gameMode === 'local2p') {
-        if (turn === 'p1' || turn === 'p2') ownerToShow = turn;
-    }
-
+    const ownerToShow = getPersonalGhostOwner();
     const prevVal = ownerToShow ? lastShotPower[ownerToShow] : null;
     if (prevVal === null || prevVal === undefined) {
         ghostFill.style.display = 'none';
@@ -4172,6 +4541,22 @@ function syncMyGhostMarker() {
     badge.innerText = `ÖNCEKİ ${clamped}`;
 }
 
+function syncMyGhostWind() {
+    const ghostEl = document.getElementById('prev-wind-ghost');
+    if (!ghostEl) return;
+
+    const ownerToShow = getPersonalGhostOwner();
+    const prevWindVal = ownerToShow ? lastShotWind[ownerToShow] : null;
+
+    if (prevWindVal === null || prevWindVal === undefined) {
+        ghostEl.style.display = 'none';
+        return;
+    }
+
+    ghostEl.style.display = 'block';
+    ghostEl.innerText = `Önceki Atış Rüzgarın: ${formatWindLabel(prevWindVal)}`;
+}
+
 function launchShot(shooterId, shotPower, ammo = 'normal', isPlane = false, hasPowerBoost = false) {
     const shooter = shooterId === 'p1' ? p1 : p2;
     const boost = hasPowerBoost || !!powerArmed[shooterId];
@@ -4180,7 +4565,9 @@ function launchShot(shooterId, shotPower, ammo = 'normal', isPlane = false, hasP
     lastShooter = shooterId;
     lastShotPower[shooterId] = Math.round(shotPower);
     lastShotAngle[shooterId] = shooter.angle;
+    lastShotWind[shooterId] = wind;
     syncMyGhostMarker();
+    syncMyGhostWind();
     updateRageAndPowerUI();
     syncUI();
 
@@ -4211,13 +4598,7 @@ function formatWindLabel(val) {
 
 function updateWindUI() {
     document.getElementById('wind-display').innerText = `Rüzgar: ${formatWindLabel(wind)}`;
-    const ghostEl = document.getElementById('prev-wind-ghost');
-    if (previousWind === null || previousWind === undefined) {
-        ghostEl.style.display = 'none';
-    } else {
-        ghostEl.style.display = 'block';
-        ghostEl.innerText = `Önceki Rüzgar: ${formatWindLabel(previousWind)}`;
-    }
+    syncMyGhostWind();
 }
 
 function runAI() {
@@ -4262,7 +4643,6 @@ function onProjectilesFinished() {
 
 function applyTurnTransition(nextPlayer, newWind, crateData, serverState = null, combatData = null) {
     if (gameOver) return;
-    previousWind = wind;
     wind = newWind;
     updateWindUI();
     if (crateData) crates.push({ id: crateData.id, x: crateData.x, y: 40, kind: crateData.kind });
@@ -4301,6 +4681,7 @@ function applyTurnTransition(nextPlayer, newWind, crateData, serverState = null,
     unit.fuel = 100;
     playSfx('turn_start');
     syncMyGhostMarker();
+    syncMyGhostWind();
     updateTurnBanner();
     refreshActionButtonsUI();
 
