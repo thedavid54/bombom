@@ -1419,8 +1419,7 @@ function connectSocket(onOpenCallback) {
         } else if (msg.type === 'match_start') {
             const p1Data = msg.players.find(p => p.role === 'p1');
             const p2Data = msg.players.find(p => p.role === 'p2');
-            const myNick = getNickname();
-            onlineRole = p1Data.name === myNick && p2Data.name !== myNick ? 'p1' : onlineRole;
+            onlineRole = msg.yourRole || onlineRole;
 
             document.getElementById('menu-modal').style.display = 'none';
             setupMatch(msg.theme, msg.seed1, msg.seed2, msg.wind, p1Data.name, p2Data.name);
@@ -1433,10 +1432,31 @@ function connectSocket(onOpenCallback) {
             target.facing = msg.facing;
             target.fuel = msg.fuel;
             syncUI();
+        } else if (msg.type === 'activate_stealth') {
+            const target = msg.player === 'p1' ? p1 : p2;
+            target.invisibleTurns = msg.invisibleTurns || 2;
+            playSfx('stealth_on');
+            spawnParticles(target.x, target.y - 25, '#94a3b8', 18);
+            addFloatingText(target.x, target.y - 60, `GÖRÜNMEZ (${target.invisibleTurns}T) 👻`, '#cbd5e1');
+            refreshActionButtonsUI();
+            syncUI();
+        } else if (msg.type === 'use_heal') {
+            const target = msg.player === 'p1' ? p1 : p2;
+            const prevHp = target.hp;
+            target.hp = typeof msg.hp === 'number' ? msg.hp : Math.min(100, target.hp + 25);
+            if (typeof msg.fuel === 'number') target.fuel = msg.fuel;
+            healedThisTurn[msg.player] = true;
+            healUsedTotal[msg.player] = true;
+            const gained = Math.max(0, target.hp - prevHp);
+            playSfx('heal_use');
+            spawnParticles(target.x, target.y - 25, '#34d399', 22);
+            addFloatingText(target.x, target.y - 60, `+${gained || 25} CAN`, '#34d399');
+            refreshActionButtonsUI();
+            syncUI();
         } else if (msg.type === 'fire') {
             launchShot(msg.shooter, msg.shotPower, msg.ammo, msg.isPlane);
         } else if (msg.type === 'next_turn') {
-            applyTurnTransition(msg.turn, msg.wind, msg.crate);
+            applyTurnTransition(msg.turn, msg.wind, msg.crate, msg.state);
         } else if (msg.type === 'crate_collected') {
             crates = crates.filter(c => c.id !== msg.crateId);
             const u = msg.player === 'p1' ? p1 : p2;
@@ -1558,10 +1578,11 @@ function activateStealth() {
     if (stealthUsedTotal[ctrlId] || unit.invisibleTurns > 0) return;
 
     stealthUsedTotal[ctrlId] = true;
-    unit.invisibleTurns = 2; // 2 tur sürer
+    unit.invisibleTurns = 2;
     playSfx('stealth_on');
     spawnParticles(unit.x, unit.y - 25, '#94a3b8', 18);
     addFloatingText(unit.x, unit.y - 60, 'GÖRÜNMEZ (2T) 👻', '#cbd5e1');
+    sendNet({ type: 'activate_stealth' });
     refreshActionButtonsUI();
     syncUI();
 }
@@ -1589,6 +1610,7 @@ function useHeal(who) {
     playSfx('heal_use');
     spawnParticles(unit.x, unit.y - 25, '#34d399', 22);
     addFloatingText(unit.x, unit.y - 60, `+${amt} CAN (-50⚡)`, '#34d399');
+    sendNet({ type: 'use_heal' });
     refreshActionButtonsUI();
     syncUI();
 }
@@ -1835,22 +1857,31 @@ function onProjectilesFinished() {
     }
 }
 
-function applyTurnTransition(nextPlayer, newWind, crateData) {
+function applyTurnTransition(nextPlayer, newWind, crateData, serverState = null) {
     if (gameOver) return;
     wind = newWind;
     updateWindUI();
     if (crateData) crates.push({ id: crateData.id, x: crateData.x, y: 40, kind: crateData.kind });
 
-    // Yeni tura geçen oyuncunun bekleme sürelerini, görünmezlik turunu ve tek turluk kısıtları güncelle
     const unit = nextPlayer === 'p1' ? p1 : p2;
-    if (unit.invisibleTurns > 0) {
-        unit.invisibleTurns--;
-        if (unit.invisibleTurns === 0) {
+    if (serverState && typeof serverState.invisibleTurns === 'number') {
+        if (unit.invisibleTurns > 0 && serverState.invisibleTurns === 0) {
             addFloatingText(unit.x, unit.y - 60, 'GÖRÜNÜRLÜK DÖNDÜ', '#94a3b8');
         }
+        unit.invisibleTurns = serverState.invisibleTurns;
+        iceCooldown[nextPlayer] = serverState.iceCooldown || 0;
+        planeCooldown[nextPlayer] = serverState.planeCooldown || 0;
+    } else {
+        if (unit.invisibleTurns > 0) {
+            unit.invisibleTurns--;
+            if (unit.invisibleTurns === 0) {
+                addFloatingText(unit.x, unit.y - 60, 'GÖRÜNÜRLÜK DÖNDÜ', '#94a3b8');
+            }
+        }
+        if (iceCooldown[nextPlayer] > 0) iceCooldown[nextPlayer]--;
+        if (planeCooldown[nextPlayer] > 0) planeCooldown[nextPlayer]--;
     }
-    if (iceCooldown[nextPlayer] > 0) iceCooldown[nextPlayer]--;
-    if (planeCooldown[nextPlayer] > 0) planeCooldown[nextPlayer]--;
+
     healedThisTurn[nextPlayer] = false;
     selectedSpecialAmmo = null;
     planeSelectedThisTurn = false;
