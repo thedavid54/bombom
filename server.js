@@ -40,16 +40,34 @@ function generateRecoveryCode() {
     return `SB-${digits}-${chars}`;
 }
 
-async function getAllLeaderboardRows() {
+async function getAllLeaderboardRows(mode = 'vs') {
+    const isCampaign = mode === 'campaign';
     if (hasSupabaseConfig()) {
-        const data = await sbRequest('leaderboard?select=player_id,nickname,wins,best_streak,recovery_code,updated_at&order=wins.desc,best_streak.desc,updated_at.asc&limit=50');
-        return Array.isArray(data) ? data : [];
+        const orderQuery = isCampaign
+            ? 'max_stage.desc,wins.desc,updated_at.asc'
+            : 'wins.desc,best_streak.desc,updated_at.asc';
+        const data = await sbRequest(`leaderboard?select=player_id,nickname,wins,best_streak,max_stage,recovery_code,updated_at&order=${orderQuery}&limit=50`);
+        const rows = Array.isArray(data) ? data : [];
+        return isCampaign ? rows.filter((r) => Number(r.max_stage || 0) > 0) : rows.filter((r) => Number(r.wins || 0) > 0);
     }
-    return Array.from(fallbackLeaderboard.values()).sort((a, b) => {
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        if (b.best_streak !== a.best_streak) return b.best_streak - a.best_streak;
-        return new Date(a.updated_at) - new Date(b.updated_at);
-    });
+
+    const arr = Array.from(fallbackLeaderboard.values());
+    if (isCampaign) {
+        return arr
+            .filter((r) => Number(r.max_stage || 0) > 0)
+            .sort((a, b) => {
+                if ((b.max_stage || 0) !== (a.max_stage || 0)) return (b.max_stage || 0) - (a.max_stage || 0);
+                if (b.wins !== a.wins) return b.wins - a.wins;
+                return new Date(a.updated_at) - new Date(b.updated_at);
+            });
+    }
+    return arr
+        .filter((r) => Number(r.wins || 0) > 0)
+        .sort((a, b) => {
+            if (b.wins !== a.wins) return b.wins - a.wins;
+            if (b.best_streak !== a.best_streak) return b.best_streak - a.best_streak;
+            return new Date(a.updated_at) - new Date(b.updated_at);
+        });
 }
 
 async function recordWinToLeaderboard({ playerId, nickname, recoveryCode, reportedStreak }) {
@@ -86,6 +104,7 @@ async function recordWinToLeaderboard({ playerId, nickname, recoveryCode, report
                 nickname: cleanNick,
                 wins: 1,
                 best_streak: safeReportedStreak,
+                max_stage: 0,
                 recovery_code: cleanCode,
                 updated_at: nowIso
             };
@@ -103,13 +122,14 @@ async function recordWinToLeaderboard({ playerId, nickname, recoveryCode, report
             nickname: cleanNick,
             wins: (prev ? prev.wins : 0) + 1,
             best_streak: Math.max(prev ? prev.best_streak : 0, safeReportedStreak),
+            max_stage: prev ? (prev.max_stage || 0) : 0,
             recovery_code: prev ? prev.recovery_code : cleanCode,
             updated_at: nowIso
         };
         fallbackLeaderboard.set(cleanId, savedRecord);
     }
 
-    const allRows = await getAllLeaderboardRows();
+    const allRows = await getAllLeaderboardRows('vs');
     const idx = allRows.findIndex((r) => r.player_id === cleanId);
     return {
         ...savedRecord,
@@ -117,12 +137,70 @@ async function recordWinToLeaderboard({ playerId, nickname, recoveryCode, report
     };
 }
 
+async function recordCampaignStage({ playerId, nickname, recoveryCode, clearedStage }) {
+    const cleanId = String(playerId || '').trim();
+    const safeStage = Math.max(1, Math.min(50, Math.floor(Number(clearedStage) || 0)));
+    if (!cleanId || !safeStage) return null;
+
+    const cleanNick = String(nickname || 'Oyuncu').trim().slice(0, 14) || 'Oyuncu';
+    const cleanCode = String(recoveryCode || '').trim().toUpperCase() || generateRecoveryCode();
+    const nowIso = new Date().toISOString();
+
+    if (hasSupabaseConfig()) {
+        const existingRows = await sbRequest(`leaderboard?player_id=eq.${encodeURIComponent(cleanId)}&select=*`);
+        const existing = Array.isArray(existingRows) && existingRows[0] ? existingRows[0] : null;
+
+        if (existing) {
+            const nextStage = Math.max(Number(existing.max_stage || 0), safeStage);
+            await sbRequest(`leaderboard?player_id=eq.${encodeURIComponent(cleanId)}`, {
+                method: 'PATCH',
+                headers: { Prefer: 'return=minimal' },
+                body: JSON.stringify({
+                    nickname: cleanNick,
+                    max_stage: nextStage,
+                    updated_at: nowIso
+                })
+            });
+            return { ...existing, nickname: cleanNick, max_stage: nextStage };
+        } else {
+            const payload = {
+                player_id: cleanId,
+                nickname: cleanNick,
+                wins: 0,
+                best_streak: 0,
+                max_stage: safeStage,
+                recovery_code: cleanCode,
+                updated_at: nowIso
+            };
+            await sbRequest('leaderboard', {
+                method: 'POST',
+                headers: { Prefer: 'return=minimal' },
+                body: JSON.stringify(payload)
+            });
+            return payload;
+        }
+    } else {
+        const prev = fallbackLeaderboard.get(cleanId);
+        const record = {
+            player_id: cleanId,
+            nickname: cleanNick,
+            wins: prev ? prev.wins : 0,
+            best_streak: prev ? prev.best_streak : 0,
+            max_stage: Math.max(prev ? (prev.max_stage || 0) : 0, safeStage),
+            recovery_code: prev ? prev.recovery_code : cleanCode,
+            updated_at: nowIso
+        };
+        fallbackLeaderboard.set(cleanId, record);
+        return record;
+    }
+}
+
 async function findAccountByRecoveryCode(code) {
     const cleanCode = String(code || '').trim().toUpperCase();
     if (!cleanCode) return null;
 
     if (hasSupabaseConfig()) {
-        const rows = await sbRequest(`leaderboard?recovery_code=eq.${encodeURIComponent(cleanCode)}&select=player_id,nickname,wins,best_streak,recovery_code&limit=1`);
+        const rows = await sbRequest(`leaderboard?recovery_code=eq.${encodeURIComponent(cleanCode)}&select=player_id,nickname,wins,best_streak,max_stage,recovery_code&limit=1`);
         return Array.isArray(rows) && rows[0] ? rows[0] : null;
     }
     return Array.from(fallbackLeaderboard.values()).find((r) => r.recovery_code === cleanCode) || null;
@@ -152,23 +230,44 @@ const server = http.createServer(async (req, res) => {
 
     if (cleanUrl === '/api/leaderboard' && req.method === 'GET') {
         try {
-            const rows = await getAllLeaderboardRows();
+            const mode = parsedUrl.searchParams.get('mode') === 'campaign' ? 'campaign' : 'vs';
+            const rows = await getAllLeaderboardRows(mode);
             const playerId = parsedUrl.searchParams.get('playerId') || '';
             const myIndex = playerId ? rows.findIndex((r) => r.player_id === playerId) : -1;
             const me = myIndex >= 0
                 ? {
                     rank: myIndex + 1,
                     wins: rows[myIndex].wins,
-                    best_streak: rows[myIndex].best_streak
+                    best_streak: rows[myIndex].best_streak,
+                    max_stage: rows[myIndex].max_stage || 0
                 }
                 : null;
 
             res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ top: rows.slice(0, 10), me }));
+            res.end(JSON.stringify({ top: rows.slice(0, 15), me }));
         } catch (err) {
             console.error('Leaderboard GET error:', err.message);
             res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
             res.end(JSON.stringify({ top: [], me: null }));
+        }
+        return;
+    }
+
+    if (cleanUrl === '/api/stage-progress' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const saved = await recordCampaignStage({
+                playerId: body.playerId,
+                nickname: body.nickname,
+                recoveryCode: body.recoveryCode,
+                clearedStage: body.clearedStage
+            });
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ ok: true, account: saved }));
+        } catch (err) {
+            console.error('Stage progress POST error:', err.message);
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ ok: false }));
         }
         return;
     }
