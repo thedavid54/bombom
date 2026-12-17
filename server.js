@@ -832,7 +832,7 @@ function startMatchFromParticipants(p1Client, p2Client, roomCode = '') {
 }
 
 function advanceMatchTurn(matchState, shooterRole) {
-    if (!matchState) return;
+    if (!matchState || matchState.turn === 'ended') return;
     const nextRole = shooterRole === 'p1' ? 'p2' : 'p1';
     matchState.turn = nextRole;
     matchState.wind = randomWind();
@@ -876,10 +876,11 @@ function startMatchTurnTimer(matchState) {
     if (matchState.timerInterval) {
         clearInterval(matchState.timerInterval);
     }
+    if (matchState.turn === 'ended') return;
     matchState.timeLeft = 20;
 
     matchState.timerInterval = setInterval(() => {
-        if (!activeMatches.has(matchState.matchId)) {
+        if (!activeMatches.has(matchState.matchId) || matchState.turn === 'ended') {
             clearInterval(matchState.timerInterval);
             return;
         }
@@ -1147,18 +1148,40 @@ wss.on('connection', (ws) => {
         } else if (msg.type === 'crate_collected') {
             safeSend(oppWs, { ...msg, player: ws.matchRole });
         } else if (msg.type === 'match_end') {
-            if (m.timerInterval) clearInterval(m.timerInterval);
+            if (m.timerInterval) {
+                clearInterval(m.timerInterval);
+                m.timerInterval = null;
+            }
+            m.turn = 'ended';
+
+            let standing = null;
             if (!m.scoredWinner && msg.winnerRole && m.players[msg.winnerRole]) {
                 m.scoredWinner = true;
                 const wPlayer = m.players[msg.winnerRole];
-                const standing = await recordMatchWin(wPlayer.playerId, wPlayer.name, msg.streak || 1);
-                if (standing && wPlayer.ws) {
-                    safeSend(wPlayer.ws, {
-                        type: 'leaderboard_updated',
-                        winnerRole: msg.winnerRole,
-                        standing
-                    });
-                }
+                standing = await recordMatchWin(wPlayer.playerId, wPlayer.name, msg.streak || 1);
+            }
+
+            const winnerRole = msg.winnerRole || null;
+            for (const roleKey of ['p1', 'p2']) {
+                const slotWs = m.players[roleKey] && m.players[roleKey].ws;
+                const wonForSlot = winnerRole ? (winnerRole === roleKey) : null;
+                safeSend(slotWs, {
+                    type: 'match_end',
+                    winnerRole,
+                    yourRole: roleKey,
+                    youWon: wonForSlot,
+                    outcome: wonForSlot === null ? 'draw' : (wonForSlot ? 'win' : 'lose'),
+                    reason: msg.reason || 'ko',
+                    standing
+                });
+            }
+
+            if (standing && winnerRole && m.players[winnerRole]?.ws) {
+                safeSend(m.players[winnerRole].ws, {
+                    type: 'leaderboard_updated',
+                    winnerRole,
+                    standing
+                });
             }
         } else if (msg.type === 'rematch_request') {
             m.rematchVotes[ws.matchRole] = true;
@@ -1185,7 +1208,12 @@ wss.on('connection', (ws) => {
                 safeSend(m.players.p2.ws, startPayload);
                 startMatchTurnTimer(m);
             } else {
-                safeSend(oppWs, { type: 'rematch_request' });
+                safeSend(oppWs, {
+                    type: 'rematch_request',
+                    fromRole: ws.matchRole,
+                    prompt: 'accept_rematch',
+                    message: 'Rakibin rövanş istiyor, kabul et!'
+                });
             }
         }
     });
@@ -1196,6 +1224,10 @@ wss.on('connection', (ws) => {
 
         if (ws.matchId && activeMatches.has(ws.matchId)) {
             const m = activeMatches.get(ws.matchId);
+            if (m.turn === 'ended') {
+                destroyMatch(m.matchId);
+                return;
+            }
             const role = ws.matchRole;
             const oppRole = role === 'p1' ? 'p2' : 'p1';
             const slot = m.players[role];
