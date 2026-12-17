@@ -613,6 +613,7 @@ const server = http.createServer(async (req, res) => {
 const wss = new WebSocket.Server({ server });
 
 let waitingQuickPlayer = null;
+const activeQuickLobbies = new Map();
 const privateRooms = new Map();
 const activeMatches = new Map();
 const reconnectIndex = new Map();
@@ -635,6 +636,19 @@ function safeSend(ws, obj) {
 function cleanupWaitingPlayer(ws) {
     if (waitingQuickPlayer && waitingQuickPlayer.ws === ws) {
         waitingQuickPlayer = null;
+    }
+    if (ws.quickLobbyId && activeQuickLobbies.has(ws.quickLobbyId)) {
+        const lobby = activeQuickLobbies.get(ws.quickLobbyId);
+        if (lobby.p1 && lobby.p1.ws === ws) lobby.p1 = null;
+        if (lobby.p2 && lobby.p2.ws === ws) lobby.p2 = null;
+        if (!lobby.p1 && !lobby.p2) {
+            if (lobby.lobbyInterval) clearInterval(lobby.lobbyInterval);
+            lobby.lobbyActive = false;
+            activeQuickLobbies.delete(ws.quickLobbyId);
+        } else if (lobby.lobbyActive) {
+            broadcastLobbyState(lobby, true);
+        }
+        ws.quickLobbyId = null;
     }
 }
 
@@ -964,12 +978,22 @@ wss.on('connection', (ws) => {
                 };
                 const p2Client = { ws, name, playerId, bio };
 
+                const lobbyId = 'ql_' + crypto.randomBytes(6).toString('hex');
                 const lobbyObj = waitingQuickPlayer;
                 waitingQuickPlayer = null;
+                lobbyObj.lobbyId = lobbyId;
                 lobbyObj.p1 = p1Client;
                 lobbyObj.p2 = p2Client;
+                p1Client.ws.quickLobbyId = lobbyId;
+                p2Client.ws.quickLobbyId = lobbyId;
+                activeQuickLobbies.set(lobbyId, lobbyObj);
 
                 createLobbyController(lobbyObj, () => {
+                    if (lobbyObj.lobbyInterval) clearInterval(lobbyObj.lobbyInterval);
+                    lobbyObj.lobbyActive = false;
+                    activeQuickLobbies.delete(lobbyId);
+                    p1Client.ws.quickLobbyId = null;
+                    p2Client.ws.quickLobbyId = null;
                     startMatchFromParticipants(p1Client, p2Client, '');
                 });
             }
@@ -1028,13 +1052,13 @@ wss.on('connection', (ws) => {
 
         if (msg.type === 'player_ready') {
             const isReady = !!msg.ready;
-            if (waitingQuickPlayer && (waitingQuickPlayer.p1?.ws === ws || waitingQuickPlayer.p2?.ws === ws)) {
-                const role = waitingQuickPlayer.p1.ws === ws ? 'p1' : 'p2';
-                waitingQuickPlayer.ready[role] = isReady;
-                broadcastLobbyState(waitingQuickPlayer, false);
-                if (waitingQuickPlayer.ready.p1 && waitingQuickPlayer.ready.p2) {
-                    const cb = waitingQuickPlayer.onBothReady;
-                    waitingQuickPlayer = null;
+            const quickLobby = ws.quickLobbyId ? activeQuickLobbies.get(ws.quickLobbyId) : null;
+            if (quickLobby && (quickLobby.p1?.ws === ws || quickLobby.p2?.ws === ws)) {
+                const role = quickLobby.p1?.ws === ws ? 'p1' : 'p2';
+                quickLobby.ready[role] = isReady;
+                broadcastLobbyState(quickLobby, false);
+                if (quickLobby.ready.p1 && quickLobby.ready.p2) {
+                    const cb = quickLobby.onBothReady;
                     if (cb) cb();
                 }
                 return;
