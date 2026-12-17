@@ -1185,4 +1185,4 @@ loadPersistentState().then(() => {
     server.listen(PORT, () => {
         console.log(`STICK BLAST sunucusu http://localhost:${PORT} adresinde calisiyor.`);
     });
-});
+}); 
