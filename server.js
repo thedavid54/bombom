@@ -16,6 +16,14 @@ const SUPABASE_SERVICE_KEY = String(
     ''
 ).trim();
 
+console.log('ENV KONTROL:', {
+    hasUrl: Boolean(SUPABASE_URL),
+    hasServiceKey: Boolean(process.env.SUPABASE_SERVICE_KEY),
+    hasSecretKey: Boolean(process.env.SUPABASE_SECRET_KEY),
+    hasGenericKey: Boolean(process.env.SUPABASE_KEY),
+    urlPreview: SUPABASE_URL ? SUPABASE_URL.slice(0, 25) + '...' : 'BOS'
+});
+
 const supabase = (SUPABASE_URL && SUPABASE_SERVICE_KEY)
     ? createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
         auth: { persistSession: false, autoRefreshToken: false }
@@ -1185,4 +1193,4 @@ loadPersistentState().then(() => {
     server.listen(PORT, () => {
         console.log(`STICK BLAST sunucusu http://localhost:${PORT} adresinde calisiyor.`);
     });
-}); 
+});
