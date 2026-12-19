@@ -1223,14 +1223,18 @@
         }
 
         .hero-shell-dot {
-            animation: heroShellBlast 2.6s ease-in-out infinite;
+            fill: none;
+            stroke: #fb7185;
+            stroke-width: 2;
+            transform-box: fill-box;
             transform-origin: center;
+            animation: heroShellBlast 2.6s ease-out infinite;
         }
 
         @keyframes heroShellBlast {
-            0%, 70% { opacity: 1; transform: scale(1); }
-            85% { opacity: 0.9; transform: scale(2.2); }
-            100% { opacity: 0; transform: scale(0.5); }
+            0%, 62% { opacity: 0; transform: scale(0.4); }
+            72% { opacity: 1; transform: scale(1.1); }
+            100% { opacity: 0; transform: scale(2.8); }
         }
 
         .hero-wind-badge {
@@ -1603,7 +1607,7 @@
                 <div class="hero-wind-badge">💨 RÜZGAR → 3</div>
                 <svg viewBox="0 0 320 82">
                     <path d="M0,82 L0,64 Q75,50 150,62 T320,58 L320,82 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.65" />
-                    <circle class="hero-shell-dot" cx="268" cy="48" r="7" fill="rgba(251, 191, 36, 0.35)" stroke="#fb7185" stroke-width="1.5" />
+                    <circle class="hero-shell-dot" cx="268" cy="48" r="7" />
                     <path class="hero-arc-path" d="M56,42 Q160,-6 266,46" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" />
                     <g stroke-linecap="round">
                         <circle cx="44" cy="37" r="5" fill="#090d16" stroke="#38bdf8" stroke-width="2.2" />
