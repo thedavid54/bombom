@@ -6,7 +6,7 @@ const WebSocket = require('ws');
 const { createClient } = require('@supabase/supabase-js');
 
 const PORT = Number(process.env.PORT || 3000);
-const PUBLIC_DIR = __dirname;
+const PUBLIC_DIR = path.resolve(__dirname);
 
 const SUPABASE_URL = String(process.env.SUPABASE_URL || '').trim();
 const SUPABASE_SERVICE_KEY = String(
@@ -54,11 +54,19 @@ function sanitizeBio(rawBio) {
         .slice(0, 70);
 }
 
+function safeTimestamp(val, fallback = Date.now()) {
+    const n = Number(val);
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
 let persistentState = {
     players: {},
     accountsByUsername: {},
     tokens: {}
 };
+
+// Sunucu taraflı aktif galibiyet serisi (client'tan gelen streak'e güvenmemek için)
+const playerCurrentStreak = new Map();
 
 async function loadPersistentState() {
     const nextState = {
@@ -93,7 +101,7 @@ async function loadPersistentState() {
                     wins: Number(row.wins || 0),
                     best_streak: Number(row.best_streak || 0),
                     max_stage: Number(row.max_stage || 0),
-                    created_at: Number(row.created_at || Date.now())
+                    created_at: safeTimestamp(row.created_at)
                 };
             }
         }
@@ -111,7 +119,7 @@ async function loadPersistentState() {
                     best_streak: Number(row.best_streak || 0),
                     max_stage: Number(row.max_stage || 0),
                     is_member: !!row.is_member,
-                    updated_at: Number(row.updated_at || Date.now())
+                    updated_at: safeTimestamp(row.updated_at)
                 };
             }
         }
@@ -126,8 +134,23 @@ async function loadPersistentState() {
                 best_streak: Math.max(Number(acc.best_streak || 0), Number(existing && existing.best_streak || 0)),
                 max_stage: Math.max(Number(acc.max_stage || 0), Number(existing && existing.max_stage || 0)),
                 is_member: true,
-                updated_at: Number((existing && existing.updated_at) || acc.created_at || Date.now())
+                updated_at: safeTimestamp((existing && existing.updated_at) || acc.created_at)
             };
+        }
+
+        // Opsiyonel: sb_sessions tablosu varsa token'ları yükle
+        const { data: sessionRows, error: sessErr } = await supabase
+            .from('sb_sessions')
+            .select('token, username_key, created_at');
+
+        if (!sessErr && Array.isArray(sessionRows)) {
+            for (const s of sessionRows) {
+                if (!s || !s.token || !s.username_key) continue;
+                nextState.tokens[String(s.token)] = {
+                    usernameKey: String(s.username_key),
+                    createdAt: safeTimestamp(s.created_at)
+                };
+            }
         }
 
         console.log(`Supabase yuklendi: ${Object.keys(nextState.accountsByUsername).length} uye, ${Object.keys(nextState.players).length} oyuncu.`);
@@ -149,7 +172,7 @@ async function persistAccountRow(account) {
         wins: Number(account.wins || 0),
         best_streak: Number(account.best_streak || 0),
         max_stage: Number(account.max_stage || 0),
-        created_at: Number(account.created_at || Date.now())
+        created_at: safeTimestamp(account.created_at)
     };
     const { error } = await supabase
         .from('sb_accounts')
@@ -169,7 +192,7 @@ async function persistLeaderboardRow(rec) {
         best_streak: Number(rec.best_streak || 0),
         max_stage: Number(rec.max_stage || 0),
         is_member: !!rec.is_member,
-        updated_at: Number(rec.updated_at || Date.now())
+        updated_at: safeTimestamp(rec.updated_at)
     };
     const { error } = await supabase
         .from('sb_leaderboard')
@@ -179,20 +202,30 @@ async function persistLeaderboardRow(rec) {
     }
 }
 
+async function persistSessionToken(token, usernameKey, createdAt) {
+    if (!supabase || !token || !usernameKey) return;
+    try {
+        await supabase
+            .from('sb_sessions')
+            .upsert({ token, username_key: usernameKey, created_at: safeTimestamp(createdAt) }, { onConflict: 'token' });
+    } catch {
+        // Tablo yoksa sessizce bellek modunda devam et
+    }
+}
+
 function hashPassword(password, salt) {
     return crypto.scryptSync(String(password), salt, 64).toString('hex');
 }
 
 function createAuthToken(usernameKey) {
     const token = crypto.randomBytes(24).toString('hex');
-    persistentState.tokens[token] = {
-        usernameKey,
-        createdAt: Date.now()
-    };
+    const createdAt = Date.now();
+    persistentState.tokens[token] = { usernameKey, createdAt };
+    persistSessionToken(token, usernameKey, createdAt);
     return token;
 }
 
-function resolveAccountFromRequest(req, bodyObj = null) {
+function resolveAccountFromRequest(req, bodyObj = null, { requireToken = true } = {}) {
     const authHeader = req.headers['authorization'] || '';
     const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
     const token = bearerToken || (bodyObj && bodyObj.authToken ? String(bodyObj.authToken).trim() : '');
@@ -203,10 +236,12 @@ function resolveAccountFromRequest(req, bodyObj = null) {
         if (acc) return { account: acc, token };
     }
 
-    const pid = bodyObj && bodyObj.playerId ? String(bodyObj.playerId).trim() : '';
-    if (pid) {
-        const found = Object.values(persistentState.accountsByUsername).find(a => a.player_id === pid);
-        if (found) return { account: found, token: token || '' };
+    if (!requireToken) {
+        const pid = bodyObj && bodyObj.playerId ? String(bodyObj.playerId).trim() : '';
+        if (pid) {
+            const found = Object.values(persistentState.accountsByUsername).find(a => a.player_id === pid);
+            if (found) return { account: found, token: token || '' };
+        }
     }
 
     return { account: null, token: '' };
@@ -303,14 +338,21 @@ function getRankedPlayers(tab = 'online') {
         }));
 }
 
-async function recordMatchWin(playerId, nickname, streakVal = 1) {
-    if (!playerId) return null;
-    const rec = getOrCreatePlayerRecord(playerId, nickname);
+async function recordMatchResult(winnerPlayerId, winnerNickname, loserPlayerId = '') {
+    if (loserPlayerId) {
+        playerCurrentStreak.set(loserPlayerId, 0);
+    }
+    if (!winnerPlayerId) return null;
+
+    const nextStreak = (playerCurrentStreak.get(winnerPlayerId) || 0) + 1;
+    playerCurrentStreak.set(winnerPlayerId, nextStreak);
+
+    const rec = getOrCreatePlayerRecord(winnerPlayerId, winnerNickname);
     rec.wins = Number(rec.wins || 0) + 1;
-    rec.best_streak = Math.max(Number(rec.best_streak || 0), Number(streakVal || 1));
+    rec.best_streak = Math.max(Number(rec.best_streak || 0), nextStreak);
     rec.updated_at = Date.now();
 
-    const acc = Object.values(persistentState.accountsByUsername).find(a => a.player_id === playerId);
+    const acc = Object.values(persistentState.accountsByUsername).find(a => a.player_id === winnerPlayerId);
     if (acc) {
         acc.wins = rec.wins;
         acc.best_streak = rec.best_streak;
@@ -320,7 +362,7 @@ async function recordMatchWin(playerId, nickname, streakVal = 1) {
     await persistLeaderboardRow(rec);
 
     const ranked = getRankedPlayers('online');
-    return ranked.find(r => r.player_id === playerId) || {
+    return ranked.find(r => r.player_id === winnerPlayerId) || {
         rank: ranked.length + 1,
         player_id: rec.player_id,
         nickname: rec.nickname,
@@ -353,20 +395,27 @@ async function recordCampaignStage(playerId, nickname, maxStageVal) {
 function parseJsonBody(req) {
     return new Promise((resolve, reject) => {
         let raw = '';
+        let aborted = false;
         req.on('data', chunk => {
+            if (aborted) return;
             raw += chunk;
             if (raw.length > 1024 * 64) {
+                aborted = true;
+                req.destroy();
                 reject(new Error('Payload too large'));
             }
         });
         req.on('end', () => {
+            if (aborted) return;
             try {
                 resolve(raw ? JSON.parse(raw) : {});
             } catch {
                 reject(new Error('Invalid JSON'));
             }
         });
-        req.on('error', reject);
+        req.on('error', err => {
+            if (!aborted) reject(err);
+        });
     });
 }
 
@@ -471,7 +520,7 @@ const server = http.createServer(async (req, res) => {
     if ((pathname === '/api/auth/profile' && req.method === 'POST') || (pathname === '/api/auth/me' && req.method === 'PATCH')) {
         try {
             const body = await parseJsonBody(req);
-            const { account, token } = resolveAccountFromRequest(req, body);
+            const { account, token } = resolveAccountFromRequest(req, body, { requireToken: true });
             const cleanBio = sanitizeBio(body.bio);
 
             if (account) {
@@ -485,8 +534,13 @@ const server = http.createServer(async (req, res) => {
                 });
             }
 
+            // Üye olmayan misafir oyuncular kendi playerId'leri ile yalnızca bio güncelleyebilir
             const pid = String(body.playerId || '').trim();
             if (pid) {
+                const isRegistered = Object.values(persistentState.accountsByUsername).some(a => a.player_id === pid);
+                if (isRegistered) {
+                    return sendJson(res, 401, { error: 'Bu hesabi guncellemek icin giris yapmalisiniz.' });
+                }
                 const rec = getOrCreatePlayerRecord(pid, body.username || '');
                 if (rec) {
                     rec.bio = cleanBio;
@@ -512,8 +566,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/auth/me' && req.method === 'GET') {
-        const pidFromQuery = reqUrl.searchParams.get('playerId') || '';
-        const { account } = resolveAccountFromRequest(req, { playerId: pidFromQuery });
+        const { account } = resolveAccountFromRequest(req, null, { requireToken: true });
         if (!account) {
             return sendJson(res, 200, { verified: false, account: null });
         }
@@ -566,7 +619,7 @@ const server = http.createServer(async (req, res) => {
                 return sendJson(res, 400, { error: 'playerId gerekli.' });
             }
             const rec = await recordCampaignStage(playerId, nickname, maxStage);
-            const { account } = resolveAccountFromRequest(req, { playerId });
+            const { account } = resolveAccountFromRequest(req, body, { requireToken: true });
             return sendJson(res, 200, {
                 ok: true,
                 max_stage: rec ? rec.max_stage : 0,
@@ -590,8 +643,8 @@ const server = http.createServer(async (req, res) => {
     if (safePath === '/' || safePath === '') {
         safePath = '/index.html';
     }
-    const resolvedFile = path.normalize(path.join(PUBLIC_DIR, safePath));
-    if (!resolvedFile.startsWith(PUBLIC_DIR)) {
+    const resolvedFile = path.resolve(PUBLIC_DIR, '.' + path.normalize(safePath));
+    if (resolvedFile !== PUBLIC_DIR && !resolvedFile.startsWith(PUBLIC_DIR + path.sep)) {
         res.writeHead(403);
         res.end('Forbidden');
         return;
@@ -617,6 +670,16 @@ const activeQuickLobbies = new Map();
 const privateRooms = new Map();
 const activeMatches = new Map();
 const reconnectIndex = new Map();
+
+// Periyodik temizlik (TTL): 20 dakikadan eski maçları/token'ları temizle
+setInterval(() => {
+    const now = Date.now();
+    for (const [matchId, m] of activeMatches.entries()) {
+        if (now - (m.lastActivityAt || now) > 20 * 60 * 1000) {
+            destroyMatch(matchId);
+        }
+    }
+}, 60 * 1000).unref();
 
 function randomTheme() {
     const arr = ['cyber', 'desert', 'glacier'];
@@ -653,16 +716,18 @@ function cleanupWaitingPlayer(ws) {
 }
 
 function cleanupPrivateRoomForSocket(ws) {
-    for (const [code, room] of privateRooms.entries()) {
-        if (room.p1 && room.p1.ws === ws) room.p1 = null;
-        if (room.p2 && room.p2.ws === ws) room.p2 = null;
-        if (!room.p1 && !room.p2) {
-            if (room.lobbyInterval) clearInterval(room.lobbyInterval);
-            privateRooms.delete(code);
-        } else if (room.lobbyActive) {
-            broadcastLobbyState(room, true);
-        }
+    const code = ws.roomCode;
+    if (!code || !privateRooms.has(code)) return;
+    const room = privateRooms.get(code);
+    if (room.p1 && room.p1.ws === ws) room.p1 = null;
+    if (room.p2 && room.p2.ws === ws) room.p2 = null;
+    if (!room.p1 && !room.p2) {
+        if (room.lobbyInterval) clearInterval(room.lobbyInterval);
+        privateRooms.delete(code);
+    } else if (room.lobbyActive) {
+        broadcastLobbyState(room, true);
     }
+    ws.roomCode = null;
 }
 
 function createLobbyController(container, onBothReady) {
@@ -761,6 +826,7 @@ function startMatchFromParticipants(p1Client, p2Client, roomCode = '') {
         wind: randomWind(),
         turn: 'p1',
         timeLeft: 20,
+        lastActivityAt: Date.now(),
         timerInterval: null,
         rematchVotes: { p1: false, p2: false },
         scoredWinner: false,
@@ -837,6 +903,7 @@ function advanceMatchTurn(matchState, shooterRole) {
     matchState.turn = nextRole;
     matchState.wind = randomWind();
     matchState.timeLeft = 20;
+    matchState.lastActivityAt = Date.now();
 
     const nextPlayerState = matchState.state[nextRole];
     if (nextPlayerState.invisibleTurns > 0) nextPlayerState.invisibleTurns--;
@@ -909,7 +976,19 @@ function destroyMatch(matchId) {
 }
 
 wss.on('connection', (ws) => {
+    ws._rateWindowStart = Date.now();
+    ws._rateCount = 0;
+
     ws.on('message', async (raw) => {
+        // Basit rate limit: saniyede en fazla 30 mesaj
+        const now = Date.now();
+        if (now - ws._rateWindowStart > 1000) {
+            ws._rateWindowStart = now;
+            ws._rateCount = 0;
+        }
+        ws._rateCount++;
+        if (ws._rateCount > 30) return;
+
         let msg;
         try {
             msg = JSON.parse(String(raw));
@@ -939,6 +1018,7 @@ wss.on('connection', (ws) => {
             }
             if (ws.matchId && activeMatches.has(ws.matchId)) {
                 const m = activeMatches.get(ws.matchId);
+                m.lastActivityAt = Date.now();
                 if (m.players[ws.matchRole]) {
                     m.players[ws.matchRole].name = ws.playerName;
                     if (typeof msg.bio === 'string') m.players[ws.matchRole].bio = ws.playerBio;
@@ -1065,7 +1145,8 @@ wss.on('connection', (ws) => {
                 return;
             }
 
-            for (const [code, room] of privateRooms.entries()) {
+            if (ws.roomCode && privateRooms.has(ws.roomCode)) {
+                const room = privateRooms.get(ws.roomCode);
                 if (room.p1?.ws === ws || room.p2?.ws === ws) {
                     const role = room.p1?.ws === ws ? 'p1' : 'p2';
                     room.ready[role] = isReady;
@@ -1075,8 +1156,8 @@ wss.on('connection', (ws) => {
                         const p2c = room.p2;
                         if (room.lobbyInterval) clearInterval(room.lobbyInterval);
                         room.lobbyActive = false;
-                        privateRooms.delete(code);
-                        startMatchFromParticipants(p1c, p2c, code);
+                        privateRooms.delete(ws.roomCode);
+                        startMatchFromParticipants(p1c, p2c, ws.roomCode);
                     }
                     return;
                 }
@@ -1103,6 +1184,7 @@ wss.on('connection', (ws) => {
             pSlot.ws = ws;
             ws.matchId = m.matchId;
             ws.matchRole = rec.role;
+            m.lastActivityAt = Date.now();
             safeSend(ws, {
                 type: 'reconnected',
                 turn: m.turn,
@@ -1116,6 +1198,7 @@ wss.on('connection', (ws) => {
 
         if (!ws.matchId || !activeMatches.has(ws.matchId)) return;
         const m = activeMatches.get(ws.matchId);
+        m.lastActivityAt = Date.now();
         const oppRole = ws.matchRole === 'p1' ? 'p2' : 'p1';
         const oppWs = m.players[oppRole] && m.players[oppRole].ws;
 
@@ -1148,6 +1231,9 @@ wss.on('connection', (ws) => {
         } else if (msg.type === 'crate_collected') {
             safeSend(oppWs, { ...msg, player: ws.matchRole });
         } else if (msg.type === 'match_end') {
+            if (m.turn === 'ended') return;
+
+            const validWinner = (msg.winnerRole === 'p1' || msg.winnerRole === 'p2') ? msg.winnerRole : null;
             if (m.timerInterval) {
                 clearInterval(m.timerInterval);
                 m.timerInterval = null;
@@ -1155,19 +1241,20 @@ wss.on('connection', (ws) => {
             m.turn = 'ended';
 
             let standing = null;
-            if (!m.scoredWinner && msg.winnerRole && m.players[msg.winnerRole]) {
+            if (!m.scoredWinner && validWinner && m.players[validWinner]) {
                 m.scoredWinner = true;
-                const wPlayer = m.players[msg.winnerRole];
-                standing = await recordMatchWin(wPlayer.playerId, wPlayer.name, msg.streak || 1);
+                const loserRole = validWinner === 'p1' ? 'p2' : 'p1';
+                const wPlayer = m.players[validWinner];
+                const lPlayer = m.players[loserRole];
+                standing = await recordMatchResult(wPlayer.playerId, wPlayer.name, lPlayer ? lPlayer.playerId : '');
             }
 
-            const winnerRole = msg.winnerRole || null;
             for (const roleKey of ['p1', 'p2']) {
                 const slotWs = m.players[roleKey] && m.players[roleKey].ws;
-                const wonForSlot = winnerRole ? (winnerRole === roleKey) : null;
+                const wonForSlot = validWinner ? (validWinner === roleKey) : null;
                 safeSend(slotWs, {
                     type: 'match_end',
-                    winnerRole,
+                    winnerRole: validWinner,
                     yourRole: roleKey,
                     youWon: wonForSlot,
                     outcome: wonForSlot === null ? 'draw' : (wonForSlot ? 'win' : 'lose'),
@@ -1176,10 +1263,10 @@ wss.on('connection', (ws) => {
                 });
             }
 
-            if (standing && winnerRole && m.players[winnerRole]?.ws) {
-                safeSend(m.players[winnerRole].ws, {
+            if (standing && validWinner && m.players[validWinner]?.ws) {
+                safeSend(m.players[validWinner].ws, {
                     type: 'leaderboard_updated',
-                    winnerRole,
+                    winnerRole: validWinner,
                     standing
                 });
             }
@@ -1199,6 +1286,7 @@ wss.on('connection', (ws) => {
                 };
                 const startPayload = {
                     type: 'rematch_start',
+                    turn: m.turn,
                     theme: m.theme,
                     seed1: m.seed1,
                     seed2: m.seed2,
