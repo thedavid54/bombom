@@ -1997,9 +1997,9 @@ async function saveMemberBio() {
     setMemberSession(currentMember, getAuthToken());
 
     let savedRemote = false;
+    const token = getAuthToken();
     const endpoints = [
         { url: './api/auth/profile', method: 'POST' },
-        { url: './api/profile/bio', method: 'POST' },
         { url: './api/auth/me', method: 'PATCH' }
     ];
 
@@ -2009,12 +2009,13 @@ async function saveMemberBio() {
                 method: ep.method,
                 headers: {
                     'Content-Type': 'application/json',
-                    ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {})
+                    ...(token ? { Authorization: `Bearer ${token}` } : {})
                 },
                 body: JSON.stringify({
                     playerId: currentMember.player_id,
                     username: currentMember.username,
-                    bio: cleanBio
+                    bio: cleanBio,
+                    authToken: token
                 })
             });
             if (res.ok) {
@@ -2022,7 +2023,7 @@ async function saveMemberBio() {
                 const updatedAcc = data.account || data.profile;
                 if (updatedAcc) {
                     updatedAcc.bio = typeof updatedAcc.bio === 'string' ? updatedAcc.bio.slice(0, 70) : cleanBio;
-                    setMemberSession({ ...currentMember, ...updatedAcc }, getAuthToken());
+                    setMemberSession({ ...currentMember, ...updatedAcc }, token);
                 }
                 savedRemote = true;
                 break;
@@ -2036,7 +2037,7 @@ async function saveMemberBio() {
             name: getNickname(),
             playerId: currentMember.player_id,
             bio: cleanBio,
-            authToken: getAuthToken()
+            authToken: token
         });
     }
 
@@ -2133,18 +2134,17 @@ async function restoreMemberSession() {
     renderMemberUI();
 
     const token = getAuthToken();
-    if (token || currentMember?.player_id) {
+    if (token) {
         try {
-            const qs = currentMember?.player_id ? `?playerId=${encodeURIComponent(currentMember.player_id)}` : '';
-            const res = await fetch(`./api/auth/me${qs}`, {
-                headers: token ? { Authorization: `Bearer ${token}` } : {}
+            const res = await fetch('./api/auth/me', {
+                headers: { Authorization: `Bearer ${token}` }
             });
             const data = await res.json();
             if (data.account) {
                 if (!data.account.bio && currentMember?.bio) {
                     data.account.bio = currentMember.bio;
                 }
-                setMemberSession(data.account, token || '');
+                setMemberSession(data.account, token);
             } else if (!data.verified && !savedAcc) {
                 setMemberSession(null, null);
             }
@@ -2153,23 +2153,26 @@ async function restoreMemberSession() {
 }
 
 async function syncCampaignProgressToServer(stageCleared) {
+    const clampedStage = Math.max(0, Math.min(50, Math.floor(Number(stageCleared || 0))));
+    const token = getAuthToken();
     try {
         const res = await fetch('./api/campaign/progress', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {})
+                ...(token ? { Authorization: `Bearer ${token}` } : {})
             },
             body: JSON.stringify({
                 playerId: myIdentity.playerId,
                 nickname: getNickname(),
-                maxStage: stageCleared
+                maxStage: clampedStage,
+                authToken: token
             })
         });
         const data = await res.json();
         if (data.account && currentMember) {
             currentMember.max_stage = Number(data.account.max_stage || maxClearedStage);
-            setMemberSession(currentMember, getAuthToken());
+            setMemberSession(currentMember, token);
         }
     } catch {}
 }
@@ -4273,6 +4276,10 @@ function connectSocket(onOpenCallback, isReconnect = false) {
             document.getElementById('share-feedback').innerText = '';
             document.getElementById('gameover-modal').style.display = 'none';
             setupMatch(msg.theme, msg.seed1, msg.seed2, msg.wind, p1 ? p1.name : 'Misafir', p2 ? p2.name : 'Misafir');
+            if (typeof msg.turn === 'string') {
+                turn = msg.turn;
+                updateTurnBanner();
+            }
         } else if (msg.type === 'opponent_left') {
             sessionStorage.removeItem(RECONNECT_KEY);
             alert('Rakip oyundan ayrıldı!');
@@ -4842,7 +4849,7 @@ function syncUI() {
             sendNet({
                 type: 'match_end',
                 winnerRole: winnerUnit.id,
-                streak: Math.max(1, winStreak)
+                reason: 'ko'
             });
         }
 
