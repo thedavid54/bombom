@@ -1167,12 +1167,12 @@
             background: #0f172a;
             border: 1px solid var(--panel-border);
             border-radius: 22px;
-            padding: 22px;
+            padding: 20px 22px;
             width: 100%;
-            max-width: 360px;
+            max-width: 368px;
             display: flex;
             flex-direction: column;
-            gap: 11px;
+            gap: 9px;
             text-align: center;
         }
 
@@ -1184,6 +1184,92 @@
             background: linear-gradient(90deg, #38bdf8, #fb7185);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
+        }
+
+        /* ANA MENÜ OYUN VİTRİNİ */
+        .hero-tagline {
+            margin: -3px 0 0 0;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #94a3b8;
+            letter-spacing: 0.2px;
+        }
+
+        .hero-showcase {
+            position: relative;
+            width: 100%;
+            height: 82px;
+            border-radius: 14px;
+            background: linear-gradient(180deg, #061024 0%, #0f2547 72%, #1e293b 100%);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            overflow: hidden;
+            box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
+        }
+
+        .hero-showcase svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .hero-arc-path {
+            stroke-dasharray: 5 5;
+            animation: heroArcFlow 1.4s linear infinite;
+        }
+
+        @keyframes heroArcFlow {
+            from { stroke-dashoffset: 20; }
+            to { stroke-dashoffset: 0; }
+        }
+
+        .hero-shell-dot {
+            animation: heroShellBlast 2.6s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        @keyframes heroShellBlast {
+            0%, 70% { opacity: 1; transform: scale(1); }
+            85% { opacity: 0.9; transform: scale(2.2); }
+            100% { opacity: 0; transform: scale(0.5); }
+        }
+
+        .hero-wind-badge {
+            position: absolute;
+            top: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(2, 6, 23, 0.72);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: #7dd3fc;
+            font-size: 9px;
+            font-weight: 900;
+            padding: 2px 8px;
+            border-radius: 99px;
+            letter-spacing: 0.4px;
+        }
+
+        .hero-features {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+        }
+
+        .hero-feat-pill {
+            background: rgba(2, 6, 23, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 6px 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            font-size: 9px;
+            font-weight: 800;
+            color: #cbd5e1;
+        }
+
+        .hero-feat-pill span:first-child {
+            font-size: 13px;
         }
 
         #dancing-stickmen-stage {
@@ -1263,13 +1349,6 @@
             100% { transform: rotate(-18deg); }
         }
 
-        .dance-tag {
-            font-size: 9px;
-            font-weight: 800;
-            letter-spacing: 0.5px;
-            color: #94a3b8;
-        }
-
         .lobby-box {
             display: none;
             flex-direction: column;
@@ -1320,11 +1399,11 @@
         .btn-stack {
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 7px;
         }
 
         .primary-btn {
-            padding: 12px 16px;
+            padding: 11px 16px;
             font-size: 13px;
             font-weight: 800;
             background: linear-gradient(135deg, #38bdf8, #0284c7);
@@ -1335,7 +1414,7 @@
         }
 
         .campaign-btn {
-            padding: 12px 16px;
+            padding: 11px 16px;
             font-size: 13px;
             font-weight: 900;
             background: linear-gradient(135deg, #a855f7, #7c3aed);
@@ -1347,7 +1426,7 @@
         }
 
         .invite-btn {
-            padding: 12px 16px;
+            padding: 11px 16px;
             font-size: 13px;
             font-weight: 800;
             background: linear-gradient(135deg, #10b981, #059669);
@@ -1362,7 +1441,7 @@
         }
 
         .lb-open-btn {
-            padding: 11px 14px;
+            padding: 10px 14px;
             font-size: 12px;
             font-weight: 800;
             background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(245, 158, 11, 0.12));
@@ -1373,7 +1452,7 @@
         }
 
         .secondary-btn {
-            padding: 11px 14px;
+            padding: 10px 14px;
             font-size: 12px;
             font-weight: 700;
             background: rgba(255,255,255,0.07);
@@ -1384,9 +1463,9 @@
         }
 
         #status-msg {
-            font-size: 12px;
+            font-size: 11.5px;
             color: var(--accent-gold);
-            min-height: 18px;
+            min-height: 16px;
             font-weight: 600;
         }
     </style>
@@ -1518,6 +1597,36 @@
     <div class="overlay-modal" id="menu-modal" style="display:flex;">
         <div class="modal-card">
             <h1>STICK BLAST</h1>
+            <p class="hero-tagline">Rüzgarı hesapla, açıyı ayarla, rakibini patlat!</p>
+
+            <div class="hero-showcase" aria-hidden="true">
+                <div class="hero-wind-badge">💨 RÜZGAR → 3</div>
+                <svg viewBox="0 0 320 82">
+                    <path d="M0,82 L0,64 Q75,50 150,62 T320,58 L320,82 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.65" />
+                    <circle class="hero-shell-dot" cx="268" cy="48" r="7" fill="rgba(251, 191, 36, 0.35)" stroke="#fb7185" stroke-width="1.5" />
+                    <path class="hero-arc-path" d="M56,42 Q160,-6 266,46" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" />
+                    <g stroke-linecap="round">
+                        <circle cx="44" cy="37" r="5" fill="#090d16" stroke="#38bdf8" stroke-width="2.2" />
+                        <line x1="44" y1="42" x2="44" y2="55" stroke="#ffffff" stroke-width="2.4" />
+                        <line x1="44" y1="45" x2="55" y2="41" stroke="#38bdf8" stroke-width="2.2" />
+                        <line x1="44" y1="55" x2="38" y2="64" stroke="#ffffff" stroke-width="2.2" />
+                        <line x1="44" y1="55" x2="50" y2="64" stroke="#ffffff" stroke-width="2.2" />
+                    </g>
+                    <g stroke-linecap="round">
+                        <circle cx="272" cy="39" r="5" fill="#090d16" stroke="#fb7185" stroke-width="2.2" />
+                        <line x1="272" y1="44" x2="272" y2="56" stroke="#ffffff" stroke-width="2.4" />
+                        <line x1="272" y1="47" x2="261" y2="44" stroke="#fb7185" stroke-width="2.2" />
+                        <line x1="272" y1="56" x2="266" y2="64" stroke="#ffffff" stroke-width="2.2" />
+                        <line x1="272" y1="56" x2="278" y2="64" stroke="#ffffff" stroke-width="2.2" />
+                    </g>
+                </svg>
+            </div>
+
+            <div class="hero-features">
+                <div class="hero-feat-pill"><span>📐</span><span>Açı &amp; Güç</span></div>
+                <div class="hero-feat-pill"><span>💨</span><span>Canlı Rüzgar</span></div>
+                <div class="hero-feat-pill"><span>⚔️</span><span>Online / 50 Bölüm</span></div>
+            </div>
 
             <div class="auth-status-pill" id="menu-auth-pill">
                 <span id="menu-auth-label" style="color:#94a3b8;">Misafir</span>
@@ -2660,46 +2769,25 @@ const POWER_TO_SPEED = 0.27;
 
 const THEMES = {
     cyber: {
-        skyTop: '#060a14',
-        skyMid: '#0f1c3f',
-        skyBot: '#1d356b',
-        ridgeFar: '#0b1530',
-        ridgeNear: '#13244b',
-        groundTop: '#24344d',
-        groundMid: '#152033',
-        groundBot: '#090f1d',
-        crust: '#38bdf8',
-        crustGlow: 'rgba(56, 189, 248, 0.7)',
-        strata: 'rgba(56, 189, 248, 0.14)',
-        particle: 'rgba(56, 189, 248, 0.55)'
+        skyTop: '#060a14', skyMid: '#0f1c3f', skyBot: '#1d356b',
+        ridgeFar: '#0b1530', ridgeNear: '#13244b',
+        groundTop: '#24344d', groundMid: '#152033', groundBot: '#090f1d',
+        crust: '#38bdf8', crustGlow: 'rgba(56, 189, 248, 0.7)',
+        strata: 'rgba(56, 189, 248, 0.14)', particle: 'rgba(56, 189, 248, 0.55)'
     },
     desert: {
-        skyTop: '#160b14',
-        skyMid: '#3b1528',
-        skyBot: '#6b2737',
-        ridgeFar: '#27101d',
-        ridgeNear: '#471b2b',
-        groundTop: '#92400e',
-        groundMid: '#682c0b',
-        groundBot: '#381504',
-        crust: '#fbbf24',
-        crustGlow: 'rgba(251, 191, 36, 0.7)',
-        strata: 'rgba(251, 191, 36, 0.15)',
-        particle: 'rgba(251, 191, 36, 0.55)'
+        skyTop: '#160b14', skyMid: '#3b1528', skyBot: '#6b2737',
+        ridgeFar: '#27101d', ridgeNear: '#471b2b',
+        groundTop: '#92400e', groundMid: '#682c0b', groundBot: '#381504',
+        crust: '#fbbf24', crustGlow: 'rgba(251, 191, 36, 0.7)',
+        strata: 'rgba(251, 191, 36, 0.15)', particle: 'rgba(251, 191, 36, 0.55)'
     },
     glacier: {
-        skyTop: '#051422',
-        skyMid: '#0f3952',
-        skyBot: '#1c6382',
-        ridgeFar: '#0a273b',
-        ridgeNear: '#144461',
-        groundTop: '#e0f2fe',
-        groundMid: '#38bdf8',
-        groundBot: '#0c4a6e',
-        crust: '#ffffff',
-        crustGlow: 'rgba(224, 242, 254, 0.85)',
-        strata: 'rgba(255, 255, 255, 0.22)',
-        particle: 'rgba(255, 255, 255, 0.72)'
+        skyTop: '#051422', skyMid: '#0f3952', skyBot: '#1c6382',
+        ridgeFar: '#0a273b', ridgeNear: '#144461',
+        groundTop: '#e0f2fe', groundMid: '#38bdf8', groundBot: '#0c4a6e',
+        crust: '#ffffff', crustGlow: 'rgba(224, 242, 254, 0.85)',
+        strata: 'rgba(255, 255, 255, 0.22)', particle: 'rgba(255, 255, 255, 0.72)'
     }
 };
 let currentThemeKey = 'cyber';
